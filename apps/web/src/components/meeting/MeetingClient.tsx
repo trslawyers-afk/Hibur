@@ -22,7 +22,7 @@ type Phase =
   | { kind: "prejoin" }
   | { kind: "room"; info: JoinInfo; choices: JoinChoices }
   | { kind: "left" }
-  | { kind: "ended"; timeLimit: boolean };
+  | { kind: "ended"; reason: "time" | "removed" | "ended" };
 
 export function MeetingClient(props: { meetingId: string; title: string; needsPassword: boolean; defaultName: string }) {
   const t = useTranslations("room");
@@ -54,7 +54,8 @@ export function MeetingClient(props: { meetingId: string; title: string; needsPa
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-4 text-center" data-testid="left-screen">
         <h1 className="text-2xl font-bold">{phase.kind === "left" ? t("leftTitle") : t("endedTitle")}</h1>
-        {phase.kind === "ended" && phase.timeLimit && <p className="text-slate-600">{t("endedTimeLimit")}</p>}
+        {phase.kind === "ended" && phase.reason === "time" && <p className="text-slate-600">{t("endedTimeLimit")}</p>}
+        {phase.kind === "ended" && phase.reason === "removed" && <p className="text-slate-600" data-testid="removed-text">{t("removed")}</p>}
         <div className="flex gap-3">
           {phase.kind === "left" && (
             <button className="btn-secondary" onClick={() => setPhase({ kind: "prejoin" })}>
@@ -83,9 +84,9 @@ export function MeetingClient(props: { meetingId: string; title: string; needsPa
       onDisconnected={(reason) => {
         if (reason === DisconnectReason.ROOM_DELETED) {
           const timeLimit = !!info.endsAt && new Date(info.endsAt).getTime() <= Date.now() + 5_000;
-          setPhase({ kind: "ended", timeLimit });
+          setPhase({ kind: "ended", reason: timeLimit ? "time" : "ended" });
         } else if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
-          setPhase({ kind: "ended", timeLimit: false });
+          setPhase({ kind: "ended", reason: "removed" });
         } else {
           setPhase({ kind: "left" });
         }

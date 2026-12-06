@@ -39,6 +39,47 @@ services:
     depends_on:
       - redis
 
+  # S3-compatible storage for recordings (RustFS, open source, Apache-2.0).
+  # Admin console: http://localhost:9001 (user/password = S3_ACCESS_KEY / S3_SECRET_KEY from .env)
+  storage:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    command: /data
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-hibur}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    volumes:
+      - storagedata:/data
+    ports:
+      - "127.0.0.1:9001:9001"
+
+  # Records meetings (LiveKit Egress) and uploads the MP4 straight to storage.
+  # Note: recording needs LIVEKIT_NODE_IP to be the computer's network IP (start.cmd sets it automatically).
+  egress:
+    image: livekit/egress:latest
+    restart: unless-stopped
+    cap_add:
+      - SYS_ADMIN
+    environment:
+      EGRESS_CONFIG_BODY: |
+        api_key: ${LIVEKIT_API_KEY}
+        api_secret: ${LIVEKIT_API_SECRET}
+        ws_url: ws://livekit:7880
+        redis:
+          address: redis:6379
+        log_level: info
+    depends_on:
+      - livekit
+      - redis
+
+  # Catches all outgoing email locally. Read it at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
   web:
     build:
       context: .
@@ -53,6 +94,16 @@ services:
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      STORAGE_PROVIDER: s3
+      S3_ENDPOINT: http://storage:9000
+      S3_BUCKET: hibur-recordings
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-hibur}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_FORCE_PATH_STYLE: "true"
+      EMAIL_PROVIDER: smtp
+      SMTP_URL: smtp://mailpit:1025
+      PAYMENT_PROVIDER: mock
     ports:
       - "3000:3000"
     depends_on:
@@ -62,6 +113,9 @@ services:
         condition: service_started
       livekit:
         condition: service_started
+      storage:
+        condition: service_started
 
 volumes:
   pgdata:
+  storagedata:

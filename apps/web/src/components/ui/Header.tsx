@@ -18,6 +18,9 @@ export async function Header() {
           {locale === "he" ? product.nameHe : product.name}
         </Link>
         <nav className="flex items-center gap-3 text-sm">
+          <Link href="/pricing" className="hover:text-brand">
+            {t("pricing")}
+          </Link>
           {user ? (
             <>
               <Link href="/dashboard" className="hover:text-brand">

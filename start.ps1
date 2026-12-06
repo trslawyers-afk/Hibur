@@ -17,9 +17,29 @@ if (-not (Test-Path ".env")) {
   $content = Get-Content ".env.example" -Raw -Encoding UTF8
   $content = $content -replace "(?m)^AUTH_SECRET=.*$", "AUTH_SECRET=$(New-Secret)"
   $content = $content -replace "(?m)^LIVEKIT_API_SECRET=.*$", "LIVEKIT_API_SECRET=$(New-Secret)"
+  $content = $content -replace "(?m)^S3_SECRET_KEY=.*$", "S3_SECRET_KEY=$(New-Secret)"
   [System.IO.File]::WriteAllText("$PSScriptRoot\.env", $content, (New-Object System.Text.UTF8Encoding $false))
   Write-Host "Created .env with random secrets"
 }
+
+# Upgrade an older .env with settings added in later stages
+if (-not (Select-String -Path ".env" -Pattern "^S3_SECRET_KEY=" -Quiet)) {
+  $s3 = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 48 | ForEach-Object { [char]$_ })
+  [System.IO.File]::AppendAllText("$PSScriptRoot\.env", "`nS3_ACCESS_KEY=hibur`nS3_SECRET_KEY=$s3`nAPP_URL=http://localhost:3000`n", (New-Object System.Text.UTF8Encoding $false))
+}
+
+# The media server must announce an IP that both your browser and the recorder can reach:
+# the computer's own network IP. Detected on every start unless set in .env
+$nodeIp = ((Select-String -Path ".env" -Pattern "^LIVEKIT_NODE_IP=(.*)$").Matches | Select-Object -First 1).Groups[1].Value
+if ($nodeIp) { $nodeIp = $nodeIp.Trim() }
+if (-not $nodeIp -or $nodeIp -eq "auto" -or $nodeIp -eq "127.0.0.1") {
+  $nodeIp = (Get-NetIPConfiguration -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPv4DefaultGateway -ne $null -and $_.NetAdapter.Status -eq "Up" } |
+    Select-Object -First 1).IPv4Address.IPAddress
+  if (-not $nodeIp) { $nodeIp = "127.0.0.1"; Write-Host "Could not detect network IP; recording will not work" -ForegroundColor Yellow }
+}
+$env:LIVEKIT_NODE_IP = $nodeIp
+Write-Host "Media server IP: $nodeIp"
 
 docker compose up -d --build
 if ($LASTEXITCODE -ne 0) { Write-Host "Build failed. See the messages above." -ForegroundColor Red; Read-Host "Press Enter to close"; exit 1 }

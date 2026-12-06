@@ -27,7 +27,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     user,
   });
   if (!result.ok) {
-    const status = { not_found: 404, bad_password: 403, meeting_full: 409, meeting_time_over: 410, livekit_unavailable: 503 }[result.error];
+    const status = { not_found: 404, bad_password: 403, meeting_full: 409, meeting_time_over: 410, livekit_unavailable: 503, denied: 403, expired: 410 }[result.error];
     return NextResponse.json({ error: result.error }, { status });
   }
   return NextResponse.json(result);

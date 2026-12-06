@@ -11,6 +11,23 @@ import { audit } from "@/server/audit";
 const Body = z.object({
   title: z.string().trim().min(1).max(120),
   password: z.string().max(100).optional().nullable(),
+  waitingRoom: z.boolean().optional(),
+  scheduledAt: z.string().datetime({ offset: true }).optional().nullable(),
+  durationMinutes: z.number().int().min(5).max(24 * 60).optional(),
+  recurrence: z.enum(["none", "daily", "weekly", "monthly"]).optional(),
+  recurrenceCount: z.number().int().min(2).max(100).optional().nullable(),
+  timezone: z
+    .string()
+    .max(64)
+    .refine((tz) => {
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: tz });
+        return true;
+      } catch {
+        return false;
+      }
+    })
+    .optional(),
 });
 
 export async function POST(req: Request) {
@@ -20,7 +37,12 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
-  const meeting = await createMeeting(user, { title: parsed.data.title, password: parsed.data.password || null });
+  const d = parsed.data;
+  const meeting = await createMeeting(user, {
+    ...d,
+    password: d.password || null,
+    scheduledAt: d.scheduledAt ? new Date(d.scheduledAt) : null,
+  });
   await audit("meeting.create", { userId: user.id, meetingId: meeting.id });
   return NextResponse.json({ id: meeting.id });
 }

@@ -20,6 +20,10 @@ import { ParticipantsPanel } from "./ParticipantsPanel";
 import { CHAT_TOPIC, minutesLeft, sanitizeChatText, type ChatMessage } from "./chat";
 import type { JoinInfo } from "./MeetingClient";
 import { CopyLinkButton } from "@/components/ui/CopyLinkButton";
+import { useMeetingApi, useMyRole, useRoomMeta } from "./hooks";
+import { WaitingRoomNotice } from "./WaitingRoomNotice";
+import { RecordingConsent } from "./RecordingConsent";
+import { Dialog } from "./Dialog";
 
 export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInfo }) {
   const t = useTranslations("room");
@@ -33,6 +37,29 @@ export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInf
   const [unread, setUnread] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [left, setLeft] = useState<number | null>(minutesLeft(info.endsAt));
+  const myRole = useMyRole();
+  const isMod = myRole === "host" || myRole === "cohost";
+  const meta = useRoomMeta();
+  const api = useMeetingApi(meetingId, info.token);
+  const tr = useTranslations("recording");
+  const [dialog, setDialog] = useState<"record" | "leave" | null>(null);
+  const [myRecordingId, setMyRecordingId] = useState<string | null>(null);
+
+  async function toggleRecording() {
+    if (meta.recording) {
+      const r = await api("recording", { action: "stop" });
+      if (!r.ok) setToast(tr("stopFailed"));
+      return;
+    }
+    setDialog("record");
+  }
+
+  async function startRecording() {
+    setDialog(null);
+    const r = await api("recording", { action: "start" });
+    if (r.ok) setMyRecordingId(r.data.id);
+    else setToast(r.status === 402 ? tr("planRequired") : tr("startFailed"));
+  }
 
   const cameraTracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }], { onlySubscribed: false });
   const screenTracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], { onlySubscribed: false });
@@ -109,6 +136,12 @@ export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInf
       <header className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
         <div className="flex min-w-0 items-center gap-3">
           <h1 className="truncate font-semibold">{info.title}</h1>
+          {meta.recording && (
+            <span className="flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-xs" data-testid="recording-indicator">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
+              {tr("recordingNow")}
+            </span>
+          )}
           {left !== null && (
             <span className={`rounded-full px-2 py-0.5 text-xs ${warn ? "bg-amber-500 text-black" : "bg-white/10"}`} data-testid="time-left">
               {t("timeLeft", { minutes: left })}
@@ -128,8 +161,9 @@ export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInf
       <div className="flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1 p-2" data-testid="stage">
           <Stage layout={layout} cameraTracks={cameraTracks} screenTracks={screenTracks} localIdentity={localParticipant.identity} />
+          {isMod && <WaitingRoomNotice api={api} />}
           {toast && (
-            <div className="absolute inset-x-0 top-3 mx-auto w-fit rounded-lg bg-red-600 px-3 py-2 text-sm" role="alert">
+            <div className="absolute inset-x-0 top-3 mx-auto w-fit rounded-lg bg-red-600 px-3 py-2 text-sm" role="alert" data-testid="toast">
               {toast}
             </div>
           )}
@@ -145,7 +179,15 @@ export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInf
                 onClose={() => setPanel(null)}
               />
             ) : (
-              <ParticipantsPanel participants={participants} localIdentity={localParticipant.identity} onClose={() => setPanel(null)} />
+              <ParticipantsPanel
+                participants={participants}
+                localIdentity={localParticipant.identity}
+                myRole={myRole}
+                waitingRoom={!!meta.waitingRoom}
+                api={api}
+                onClose={() => setPanel(null)}
+                onError={setToast}
+              />
             )}
           </div>
         )}
@@ -159,7 +201,57 @@ export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInf
         unread={unread}
         participantCount={participants.length}
         onError={setToast}
+        canRecord={isMod}
+        recording={!!meta.recording}
+        onRecord={toggleRecording}
+        onLeave={() => (myRole === "host" ? setDialog("leave") : room.disconnect())}
       />
+      <RecordingConsent meta={meta} api={api} autoConsentFor={myRecordingId} />
+      {dialog === "record" && (
+        <Dialog
+          title={tr("startTitle")}
+          testId="record-dialog"
+          actions={
+            <>
+              <button className="btn-secondary" onClick={() => setDialog(null)}>
+                {tr("cancel")}
+              </button>
+              <button className="btn-primary" onClick={startRecording} data-testid="record-confirm">
+                {tr("start")}
+              </button>
+            </>
+          }
+        >
+          {tr("startText")}
+        </Dialog>
+      )}
+      {dialog === "leave" && (
+        <Dialog
+          title={t("leaveTitle")}
+          testId="leave-dialog"
+          actions={
+            <>
+              <button className="btn-secondary" onClick={() => setDialog(null)}>
+                {tr("cancel")}
+              </button>
+              <button className="btn-secondary" onClick={() => room.disconnect()} data-testid="leave-only">
+                {t("leaveOnly")}
+              </button>
+              <button
+                className="btn bg-red-600 text-white hover:bg-red-500"
+                onClick={async () => {
+                  await api("moderate", { action: "end_meeting" });
+                }}
+                data-testid="end-for-all"
+              >
+                {t("endForAll")}
+              </button>
+            </>
+          }
+        >
+          {t("leaveText")}
+        </Dialog>
+      )}
       <RoomAudioRenderer />
       <StartAudio label={t("enableAudio")} className="fixed bottom-24 start-1/2 z-30 -translate-x-1/2 rounded-lg bg-brand px-4 py-2" />
     </div>

@@ -22,9 +22,22 @@ export async function registerNode() {
     }
   }
 
-  // 2) Periodically close meetings that reached their plan time limit.
+  // 2) Make sure the recordings bucket exists (MinIO / S3)
+  const { storage } = await import("@/server/providers/storage");
+  storage()
+    .ensureReady()
+    .then(() => console.log("✓ storage ready"))
+    .catch((e) => console.warn("storage not ready (recording will fail until it is):", e?.message ?? e));
+
+  // 3) Periodically close meetings that reached their plan time limit.
   const { reapExpiredMeetings } = await import("@/server/meetings");
   setInterval(() => {
     reapExpiredMeetings().catch((e) => console.error("reaper failed", e));
   }, 20_000);
+
+  // 4) Privacy retention: delete old recordings (config: privacy.recordingRetentionDays)
+  const { applyRecordingRetention } = await import("@/server/recordings");
+  setInterval(() => {
+    applyRecordingRetention().catch((e) => console.error("retention failed", e));
+  }, 60 * 60_000);
 }

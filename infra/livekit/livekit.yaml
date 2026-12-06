@@ -15,3 +15,8 @@ room:
   empty_timeout: 300
 logging:
   level: info
+# Notifies our server when a recording finishes. The key name must equal LIVEKIT_API_KEY in .env
+webhook:
+  api_key: devkey
+  urls:
+    - http://web:3000/api/livekit/webhook

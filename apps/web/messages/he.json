@@ -12,7 +12,8 @@
     "error": "משהו השתבש. נסו שוב.",
     "back": "חזרה",
     "copy": "העתקה",
-    "copied": "הועתק!"
+    "copied": "הועתק!",
+    "pricing": "מחירים"
   },
   "home": {
     "title": "פגישה במרחק לחיצה",
@@ -52,7 +53,34 @@
     "planFree": "חינמית",
     "planPro": "מקצועית",
     "hasPassword": "מוגנת בסיסמה",
-    "created": "נוצרה {date}"
+    "created": "נוצרה {date}",
+    "waitingRoom": "חדר המתנה",
+    "scheduleLater": "תזמון למועד מסוים",
+    "date": "תאריך",
+    "time": "שעה",
+    "duration": "משך",
+    "minutes": "{m} דק'",
+    "repeat": "חזרה",
+    "repeatNone": "ללא",
+    "repeatDaily": "כל יום",
+    "repeatWeekly": "כל שבוע",
+    "repeatMonthly": "כל חודש",
+    "occurrences": "מספר מפגשים",
+    "every": {
+      "daily": "יומית",
+      "weekly": "שבועית",
+      "monthly": "חודשית"
+    },
+    "pastMeeting": "הסתיימה",
+    "addToCalendar": "הוספה ליומן",
+    "invite": "הזמנה במייל",
+    "invitePlaceholder": "כתובות מייל, מופרדות בפסיק",
+    "send": "שליחה",
+    "invitesSent": "נשלחו {count} הזמנות",
+    "invitesFailed": "שליחת ההזמנות נכשלה",
+    "delete": "מחיקה",
+    "deleteConfirm": "למחוק את הפגישה וכל ההקלטות שלה?",
+    "recordings": "הקלטות"
   },
   "prejoin": {
     "title": "מוכנים להצטרף?",
@@ -71,8 +99,13 @@
       "meeting_time_over": "זמן הפגישה הסתיים",
       "livekit_unavailable": "שרת הווידאו לא זמין כרגע",
       "rate_limited": "יותר מדי ניסיונות. נסו שוב בעוד דקה.",
-      "invalid": "נא למלא שם"
-    }
+      "invalid": "נא למלא שם",
+      "denied": "המארח לא אישר את הכניסה",
+      "expired": "הבקשה פגה. נסו להצטרף שוב."
+    },
+    "waitingTitle": "ממתינים לאישור המארח",
+    "waitingText": "המארח של \"{title}\" יכניס אתכם בעוד רגע.",
+    "cancel": "ביטול"
   },
   "room": {
     "mic": "מיקרופון",
@@ -100,7 +133,14 @@
     "home": "לדף הבית",
     "reconnecting": "החיבור נקטע, מתחברים מחדש…",
     "screenShareError": "לא ניתן לשתף מסך",
-    "enableAudio": "לחצו כדי להפעיל שמע"
+    "enableAudio": "לחצו כדי להפעיל שמע",
+    "record": "הקלטה",
+    "stopRecording": "עצירת הקלטה",
+    "leaveTitle": "לצאת מהפגישה?",
+    "leaveText": "אפשר לצאת ולהשאיר את הפגישה פעילה, או לסיים אותה לכולם.",
+    "leaveOnly": "יציאה",
+    "endForAll": "סיום הפגישה לכולם",
+    "removed": "המארח הוציא אותך מהפגישה"
   },
   "chat": {
     "title": "צ'אט",
@@ -112,5 +152,81 @@
     "privateFrom": "פרטי מ-{name}",
     "empty": "אין עדיין הודעות",
     "close": "סגירה"
+  },
+  "host": {
+    "waitingCount": "{count, plural, one {אדם אחד ממתין} other {# ממתינים}} בחדר ההמתנה",
+    "admit": "אישור",
+    "deny": "דחייה",
+    "admitAll": "אישור כולם",
+    "muteAll": "השתקת כולם",
+    "waitingRoom": "חדר המתנה",
+    "mute": "השתקה",
+    "makeCohost": "מינוי למארח משותף",
+    "removeCohost": "ביטול מארח משותף",
+    "remove": "הוצאה",
+    "removeConfirm": "להוציא את {name} מהפגישה?",
+    "actionFailed": "הפעולה נכשלה"
+  },
+  "recording": {
+    "consentTitle": "הפגישה מוקלטת",
+    "consentText": "המארח מקליט את הפגישה (וידאו, קול ושיתוף מסך). ההקלטה נשמרת אצל בעל הפגישה בלבד. אם אינך מסכים/ה – אפשר לצאת מהפגישה.",
+    "agree": "אני מסכים/ה, להמשיך",
+    "leave": "יציאה מהפגישה",
+    "recordingNow": "מקליט",
+    "startTitle": "להתחיל הקלטה?",
+    "startText": "כל המשתתפים יקבלו הודעה ויתבקשו לאשר את ההקלטה. מי שלא יאשר יוצא מהפגישה.",
+    "start": "התחלת הקלטה",
+    "cancel": "ביטול",
+    "planRequired": "הקלטה זמינה בתוכנית המקצועית",
+    "startFailed": "לא ניתן להתחיל הקלטה כרגע",
+    "stopFailed": "לא ניתן לעצור את ההקלטה"
+  },
+  "recordings": {
+    "title": "ההקלטות שלי",
+    "back": "חזרה לפגישות",
+    "empty": "אין עדיין הקלטות",
+    "download": "הורדה",
+    "delete": "מחיקה",
+    "deleteConfirm": "למחוק את ההקלטה לצמיתות?",
+    "proOnly": "הקלטה זמינה בתוכנית המקצועית.",
+    "upgrade": "לשדרוג",
+    "status": {
+      "recording": "מקליט…",
+      "processing": "בעיבוד…",
+      "ready": "מוכן",
+      "failed": "נכשל"
+    }
+  },
+  "pricing": {
+    "title": "תוכניות ומחירים",
+    "free": "חינם",
+    "month": "חודש",
+    "participants": "עד {n} משתתפים",
+    "minutes": "עד {n} דקות לפגישה",
+    "unlimitedTime": "פגישות ללא הגבלת זמן",
+    "screenChat": "שיתוף מסך וצ'אט",
+    "recording": "הקלטת פגישות",
+    "transcription": "תמלול וסיכום אוטומטי",
+    "upgrade": "שדרוג למקצועית",
+    "current": "התוכנית הנוכחית",
+    "start": "להתחיל בחינם",
+    "name": {
+      "free": "חינמית",
+      "pro": "מקצועית"
+    }
+  },
+  "billing": {
+    "title": "מנוי וחיוב",
+    "testMode": "מצב בדיקה: לא מתבצע חיוב אמיתי.",
+    "currentPlan": "התוכנית הנוכחית",
+    "renews": "מתחדש ב-{date}",
+    "cancel": "ביטול המנוי",
+    "cancelConfirm": "לבטל את המנוי ולחזור לתוכנית החינמית?",
+    "upgradeText": "שדרגו לתוכנית המקצועית ב-₪{price} לחודש: עד 100 משתתפים, ללא הגבלת זמן, הקלטה ותמלול.",
+    "compare": "השוואת תוכניות",
+    "mockBanner": "דף תשלום לבדיקה – אין חיוב אמיתי",
+    "checkoutTitle": "תשלום",
+    "month": "חודש",
+    "payTest": "תשלום (בדיקה)"
   }
 }

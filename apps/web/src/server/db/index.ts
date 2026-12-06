@@ -5,7 +5,7 @@ import { env } from "@/server/env";
 
 const globalForDb = globalThis as unknown as { pgClient?: ReturnType<typeof postgres> };
 
-const client = globalForDb.pgClient ?? postgres(env.DATABASE_URL, { max: 10 });
+const client = globalForDb.pgClient ?? postgres(env.DATABASE_URL, { max: 10, onnotice: () => {} });
 if (process.env.NODE_ENV !== "production") globalForDb.pgClient = client;
 
 export const db = drizzle(client, { schema });

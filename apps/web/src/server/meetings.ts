@@ -6,10 +6,21 @@ import { generateMeetingId } from "@/lib/ids";
 import { computeEndsAt, decideJoin, limitsForPlan } from "@/lib/limits";
 import { hashPassword, verifyPassword } from "@/server/password";
 import { createJoinToken, roomService, type Role } from "@/server/livekit";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { env } from "@/server/env";
 
-export async function createMeeting(owner: User, input: { title: string; password?: string | null; scheduledAt?: Date | null }) {
+export interface MeetingInput {
+  title: string;
+  password?: string | null;
+  waitingRoom?: boolean;
+  scheduledAt?: Date | null;
+  durationMinutes?: number;
+  recurrence?: "none" | "daily" | "weekly" | "monthly";
+  recurrenceCount?: number | null;
+  timezone?: string;
+}
+
+export async function createMeeting(owner: User, input: MeetingInput) {
   const id = generateMeetingId(meetingSettings.meetingIdLength);
   const [m] = await db
     .insert(schema.meetings)
@@ -18,7 +29,12 @@ export async function createMeeting(owner: User, input: { title: string; passwor
       ownerId: owner.id,
       title: input.title,
       passwordHash: input.password ? await hashPassword(input.password) : null,
+      waitingRoom: input.waitingRoom ?? false,
       scheduledAt: input.scheduledAt ?? null,
+      durationMinutes: input.durationMinutes ?? 60,
+      recurrence: input.recurrence ?? "none",
+      recurrenceCount: input.recurrence && input.recurrence !== "none" ? (input.recurrenceCount ?? 10) : null,
+      timezone: input.timezone ?? "Asia/Jerusalem",
     })
     .returning();
   return m;
@@ -36,11 +52,31 @@ export async function getMeetingWithOwner(id: string) {
   return { meeting: m, owner };
 }
 
-export type JoinError = "not_found" | "bad_password" | "meeting_full" | "meeting_time_over" | "livekit_unavailable";
+export type JoinError =
+  | "not_found"
+  | "bad_password"
+  | "meeting_full"
+  | "meeting_time_over"
+  | "livekit_unavailable"
+  | "denied"
+  | "expired";
+
+export interface JoinInfo {
+  token: string;
+  serverUrl: string;
+  identity: string;
+  role: Role;
+  endsAt: string | null;
+  title: string;
+}
 
 export type JoinResult =
-  | { ok: true; token: string; serverUrl: string; identity: string; role: Role; endsAt: string | null; title: string }
+  | ({ ok: true; waiting?: false } & JoinInfo)
+  | { ok: true; waiting: true; requestId: string; secret: string; title: string }
   | { ok: false; error: JoinError };
+
+const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+const WAITING_REQUEST_TTL_MS = 30 * 60_000;
 
 export async function joinMeeting(opts: {
   meetingId: string;
@@ -59,6 +95,31 @@ export async function joinMeeting(opts: {
     }
   }
 
+  let role: Role = "participant";
+  if (isOwner) role = "host";
+  else if (opts.user) {
+    const co = await db.query.meetingCohosts.findFirst({
+      where: and(eq(schema.meetingCohosts.meetingId, meeting.id), eq(schema.meetingCohosts.userId, opts.user.id)),
+    });
+    if (co) role = "cohost";
+  }
+
+  // Waiting room: ordinary participants wait for a host/co-host to admit them.
+  if (role === "participant" && meeting.waitingRoom) {
+    const secret = randomBytes(24).toString("base64url");
+    const [req] = await db
+      .insert(schema.joinRequests)
+      .values({ meetingId: meeting.id, name: opts.displayName, userId: opts.user?.id ?? null, secretHash: sha256(secret) })
+      .returning();
+    return { ok: true, waiting: true, requestId: req.id, secret, title: meeting.title };
+  }
+
+  return admit({ meeting, owner, displayName: opts.displayName, role, userId: opts.user?.id });
+}
+
+/** Creates/joins the LiveKit session, enforces plan limits and issues a token. */
+async function admit(opts: { meeting: Meeting; owner: User; displayName: string; role: Role; userId?: string }): Promise<JoinResult> {
+  const { meeting, owner } = opts;
   const limits = limitsForPlan(owner.plan);
   const rs = roomService();
 
@@ -75,7 +136,12 @@ export async function joinMeeting(opts: {
         maxParticipants: limits.maxParticipants,
         emptyTimeout: meetingSettings.emptyRoomTimeoutSeconds,
         departureTimeout: 20,
-        metadata: JSON.stringify({ endsAt: endsAt?.toISOString() ?? null, title: meeting.title }),
+        metadata: JSON.stringify({
+          endsAt: endsAt?.toISOString() ?? null,
+          title: meeting.title,
+          waitingRoom: meeting.waitingRoom,
+          recording: false,
+        }),
       });
       await db.update(schema.meetings).set({ startedAt, endsAt }).where(eq(schema.meetings.id, meeting.id));
     } else {
@@ -89,13 +155,12 @@ export async function joinMeeting(opts: {
   const decision = decideJoin({ limits, currentParticipants: participants, endsAt });
   if (!decision.allowed) return { ok: false, error: decision.reason! };
 
-  const role: Role = isOwner ? "host" : "participant";
-  const identity = opts.user ? `u_${opts.user.id}_${randomBytes(3).toString("hex")}` : `g_${randomBytes(8).toString("hex")}`;
+  const identity = opts.userId ? `u_${opts.userId}_${randomBytes(3).toString("hex")}` : `g_${randomBytes(8).toString("hex")}`;
   const token = await createJoinToken({
     room: meeting.id,
     identity,
     name: opts.displayName,
-    meta: { role, userId: opts.user?.id },
+    meta: { role: opts.role, userId: opts.userId },
   });
 
   return {
@@ -103,10 +168,69 @@ export async function joinMeeting(opts: {
     token,
     serverUrl: env.NEXT_PUBLIC_LIVEKIT_URL,
     identity,
-    role,
+    role: opts.role,
     endsAt: endsAt?.toISOString() ?? null,
     title: meeting.title,
   };
+}
+
+export type WaitingStatus = { status: "pending" } | { status: "admitted"; info: JoinInfo } | { status: "denied" | "expired" } | { status: "error"; error: JoinError };
+
+/** Polled by a waiting guest. Returns a token once a host approved the request (exactly once). */
+export async function checkJoinRequest(meetingId: string, requestId: string, secret: string): Promise<WaitingStatus | null> {
+  const req = await db.query.joinRequests.findFirst({
+    where: and(eq(schema.joinRequests.id, requestId), eq(schema.joinRequests.meetingId, meetingId)),
+  });
+  if (!req) return null;
+  const a = Buffer.from(req.secretHash);
+  const b = Buffer.from(sha256(secret));
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+
+  if (req.status === "denied") return { status: "denied" };
+  if (req.status === "admitted") return { status: "expired" };
+  if (req.status === "pending") {
+    if (Date.now() - req.createdAt.getTime() > WAITING_REQUEST_TTL_MS) return { status: "expired" };
+    return { status: "pending" };
+  }
+  // approved → issue the token once
+  const claimed = await db
+    .update(schema.joinRequests)
+    .set({ status: "admitted" })
+    .where(and(eq(schema.joinRequests.id, req.id), eq(schema.joinRequests.status, "approved")))
+    .returning();
+  if (claimed.length === 0) return { status: "expired" };
+  const found = await getMeetingWithOwner(meetingId);
+  if (!found) return null;
+  const res = await admit({ ...found, displayName: req.name, role: "participant", userId: req.userId ?? undefined });
+  if (!res.ok) return { status: "error", error: res.error };
+  if (res.waiting) return { status: "pending" };
+  const { ok: _ok, waiting: _w, ...info } = res;
+  return { status: "admitted", info };
+}
+
+export async function listPendingRequests(meetingId: string) {
+  const rows = await db
+    .select({ id: schema.joinRequests.id, name: schema.joinRequests.name, createdAt: schema.joinRequests.createdAt })
+    .from(schema.joinRequests)
+    .where(and(eq(schema.joinRequests.meetingId, meetingId), eq(schema.joinRequests.status, "pending")));
+  return rows.filter((r) => Date.now() - r.createdAt.getTime() <= WAITING_REQUEST_TTL_MS);
+}
+
+export async function decideJoinRequest(meetingId: string, requestId: string | "all", approve: boolean) {
+  const where =
+    requestId === "all"
+      ? and(eq(schema.joinRequests.meetingId, meetingId), eq(schema.joinRequests.status, "pending"))
+      : and(
+          eq(schema.joinRequests.meetingId, meetingId),
+          eq(schema.joinRequests.id, requestId),
+          eq(schema.joinRequests.status, "pending"),
+        );
+  const rows = await db
+    .update(schema.joinRequests)
+    .set({ status: approve ? "approved" : "denied", decidedAt: new Date() })
+    .where(where)
+    .returning({ id: schema.joinRequests.id });
+  return rows.length;
 }
 
 /** Closes rooms whose plan time is over. Called periodically from instrumentation.ts */

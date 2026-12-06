@@ -30,6 +30,7 @@ export function PreJoin(props: {
   const [permissionError, setPermissionError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState<{ requestId: string; secret: string } | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -76,7 +77,7 @@ export function PreJoin(props: {
     if (!res) return setError(t("errors.livekit_unavailable"));
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const key = ["not_found", "bad_password", "meeting_full", "meeting_time_over", "livekit_unavailable", "rate_limited", "invalid"].includes(
+      const key = ["not_found", "bad_password", "meeting_full", "meeting_time_over", "livekit_unavailable", "rate_limited", "invalid", "denied", "expired"].includes(
         data.error,
       )
         ? data.error
@@ -84,8 +85,59 @@ export function PreJoin(props: {
       return setError(t(`errors.${key}`));
     }
     localStorage.setItem(NAME_KEY, name.trim());
+    if (data.waiting) {
+      setWaiting({ requestId: data.requestId, secret: data.secret });
+      return;
+    }
     stream?.getTracks().forEach((tr) => tr.stop());
     props.onJoined(data as JoinInfo, { audio, video });
+  }
+
+  // Waiting room: poll until a host admits or denies us
+  useEffect(() => {
+    if (!waiting) return;
+    let stopped = false;
+    const tick = async () => {
+      if (stopped) return;
+      const res = await fetch(`/api/meetings/${props.meetingId}/waiting/${waiting.requestId}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ secret: waiting.secret }),
+      }).catch(() => null);
+      const data = res ? await res.json().catch(() => null) : null;
+      if (stopped) return;
+      if (data?.status === "admitted") {
+        stream?.getTracks().forEach((tr) => tr.stop());
+        props.onJoined(data.info as JoinInfo, { audio, video });
+        return;
+      }
+      if (data?.status === "denied" || data?.status === "expired" || data?.status === "error") {
+        setWaiting(null);
+        setError(t(data.status === "denied" ? "errors.denied" : data.status === "error" ? `errors.${data.error}` : "errors.expired"));
+        return;
+      }
+      setTimeout(tick, 2000);
+    };
+    tick();
+    return () => {
+      stopped = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting]);
+
+  if (waiting) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-slate-900 p-4">
+        <div className="card flex max-w-md flex-col items-center gap-4 text-center" data-testid="waiting-screen">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-brand border-t-transparent" aria-hidden />
+          <h1 className="text-xl font-bold">{t("waitingTitle")}</h1>
+          <p className="text-slate-600">{t("waitingText", { title: props.title })}</p>
+          <button className="btn-secondary" onClick={() => setWaiting(null)}>
+            {t("cancel")}
+          </button>
+        </div>
+      </main>
+    );
   }
 
   return (

@@ -12,7 +12,8 @@
     "error": "Something went wrong. Please try again.",
     "back": "Back",
     "copy": "Copy",
-    "copied": "Copied!"
+    "copied": "Copied!",
+    "pricing": "Pricing"
   },
   "home": {
     "title": "Meetings, one click away",
@@ -52,7 +53,34 @@
     "planFree": "Free",
     "planPro": "Pro",
     "hasPassword": "Password protected",
-    "created": "Created {date}"
+    "created": "Created {date}",
+    "waitingRoom": "Waiting room",
+    "scheduleLater": "Schedule for later",
+    "date": "Date",
+    "time": "Time",
+    "duration": "Duration",
+    "minutes": "{m} min",
+    "repeat": "Repeat",
+    "repeatNone": "None",
+    "repeatDaily": "Daily",
+    "repeatWeekly": "Weekly",
+    "repeatMonthly": "Monthly",
+    "occurrences": "Occurrences",
+    "every": {
+      "daily": "daily",
+      "weekly": "weekly",
+      "monthly": "monthly"
+    },
+    "pastMeeting": "Ended",
+    "addToCalendar": "Add to calendar",
+    "invite": "Invite by email",
+    "invitePlaceholder": "Email addresses, comma separated",
+    "send": "Send",
+    "invitesSent": "{count} invitations sent",
+    "invitesFailed": "Sending invitations failed",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this meeting and all its recordings?",
+    "recordings": "Recordings"
   },
   "prejoin": {
     "title": "Ready to join?",
@@ -71,8 +99,13 @@
       "meeting_time_over": "This meeting's time is over",
       "livekit_unavailable": "The video server is unavailable right now",
       "rate_limited": "Too many attempts. Try again in a minute.",
-      "invalid": "Please enter a name"
-    }
+      "invalid": "Please enter a name",
+      "denied": "The host did not let you in",
+      "expired": "Your request expired. Please try again."
+    },
+    "waitingTitle": "Waiting for the host to let you in",
+    "waitingText": "The host of \"{title}\" will let you in soon.",
+    "cancel": "Cancel"
   },
   "room": {
     "mic": "Microphone",
@@ -100,7 +133,14 @@
     "home": "Home",
     "reconnecting": "Connection lost, reconnecting…",
     "screenShareError": "Could not share screen",
-    "enableAudio": "Click to enable audio"
+    "enableAudio": "Click to enable audio",
+    "record": "Record",
+    "stopRecording": "Stop recording",
+    "leaveTitle": "Leave the meeting?",
+    "leaveText": "You can leave and keep the meeting running, or end it for everyone.",
+    "leaveOnly": "Leave",
+    "endForAll": "End meeting for all",
+    "removed": "The host removed you from the meeting"
   },
   "chat": {
     "title": "Chat",
@@ -112,5 +152,81 @@
     "privateFrom": "Private from {name}",
     "empty": "No messages yet",
     "close": "Close"
+  },
+  "host": {
+    "waitingCount": "{count, plural, one {# person is} other {# people are}} waiting",
+    "admit": "Admit",
+    "deny": "Deny",
+    "admitAll": "Admit all",
+    "muteAll": "Mute all",
+    "waitingRoom": "Waiting room",
+    "mute": "Mute",
+    "makeCohost": "Make co-host",
+    "removeCohost": "Remove co-host",
+    "remove": "Remove",
+    "removeConfirm": "Remove {name} from the meeting?",
+    "actionFailed": "Action failed"
+  },
+  "recording": {
+    "consentTitle": "This meeting is being recorded",
+    "consentText": "The host is recording this meeting (video, audio and screen sharing). The recording is available to the meeting owner only. If you do not agree, you can leave.",
+    "agree": "I agree, continue",
+    "leave": "Leave meeting",
+    "recordingNow": "Recording",
+    "startTitle": "Start recording?",
+    "startText": "All participants will be notified and asked to agree. Anyone who does not agree leaves the meeting.",
+    "start": "Start recording",
+    "cancel": "Cancel",
+    "planRequired": "Recording is available on the Pro plan",
+    "startFailed": "Could not start recording right now",
+    "stopFailed": "Could not stop recording"
+  },
+  "recordings": {
+    "title": "My recordings",
+    "back": "Back to meetings",
+    "empty": "No recordings yet",
+    "download": "Download",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this recording permanently?",
+    "proOnly": "Recording is available on the Pro plan.",
+    "upgrade": "Upgrade",
+    "status": {
+      "recording": "Recording…",
+      "processing": "Processing…",
+      "ready": "Ready",
+      "failed": "Failed"
+    }
+  },
+  "pricing": {
+    "title": "Plans & pricing",
+    "free": "Free",
+    "month": "month",
+    "participants": "Up to {n} participants",
+    "minutes": "Up to {n} minutes per meeting",
+    "unlimitedTime": "Unlimited meeting length",
+    "screenChat": "Screen sharing and chat",
+    "recording": "Meeting recording",
+    "transcription": "Automatic transcription & summary",
+    "upgrade": "Upgrade to Pro",
+    "current": "Current plan",
+    "start": "Start for free",
+    "name": {
+      "free": "Free",
+      "pro": "Pro"
+    }
+  },
+  "billing": {
+    "title": "Subscription & billing",
+    "testMode": "Test mode: no real charges are made.",
+    "currentPlan": "Current plan",
+    "renews": "Renews on {date}",
+    "cancel": "Cancel subscription",
+    "cancelConfirm": "Cancel your subscription and go back to the free plan?",
+    "upgradeText": "Upgrade to Pro for ₪{price}/month: up to 100 participants, unlimited time, recording and transcription.",
+    "compare": "Compare plans",
+    "mockBanner": "Test checkout page – no real charge",
+    "checkoutTitle": "Checkout",
+    "month": "month",
+    "payTest": "Pay (test)"
   }
 }

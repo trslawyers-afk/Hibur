@@ -12,6 +12,25 @@ const schema = z.object({
   LIVEKIT_API_SECRET: z.string().min(32),
   /** Set to "true" when served over HTTPS so cookies get the Secure flag */
   COOKIE_SECURE: z.enum(["true", "false"]).default("false"),
+  /** Public base URL of the app (used in emails and calendar invites) */
+  APP_URL: z.string().default("http://localhost:3000"),
+
+  // ---- Storage (recordings). Default: MinIO in Docker. Works with AWS S3 / Cloudflare R2 too.
+  STORAGE_PROVIDER: z.enum(["s3"]).default("s3"),
+  S3_ENDPOINT: z.string().default("http://localhost:9000"),
+  S3_REGION: z.string().default("us-east-1"),
+  S3_BUCKET: z.string().default("hibur-recordings"),
+  S3_ACCESS_KEY: z.string().default("hibur"),
+  S3_SECRET_KEY: z.string().default("hibur-minio-secret"),
+  S3_FORCE_PATH_STYLE: z.enum(["true", "false"]).default("true"),
+
+  // ---- Email. Default: Mailpit in Docker (catches all mail, view at http://localhost:8025)
+  EMAIL_PROVIDER: z.enum(["smtp", "console"]).default("console"),
+  SMTP_URL: z.string().default("smtp://localhost:1025"),
+  EMAIL_FROM: z.string().default("Hibur <no-reply@hibur.local>"),
+
+  // ---- Payments. Default: mock (test mode only, no real money)
+  PAYMENT_PROVIDER: z.enum(["mock"]).default("mock"),
 });
 
 function load() {

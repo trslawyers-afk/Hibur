@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { useLocalParticipant, useRoomContext } from "@livekit/components-react";
+import { useLocalParticipant } from "@livekit/components-react";
 import {
+  Circle,
   LayoutGrid,
   LogOut,
   MessageSquare,
@@ -57,9 +58,12 @@ export function ControlBar(props: {
   unread: number;
   participantCount: number;
   onError: (msg: string) => void;
+  canRecord: boolean;
+  recording: boolean;
+  onRecord: () => void;
+  onLeave: () => void;
 }) {
   const t = useTranslations("room");
-  const room = useRoomContext();
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant();
   const [busy, setBusy] = useState(false);
 
@@ -128,7 +132,17 @@ export function ControlBar(props: {
       >
         {props.layout === "gallery" ? <UserRound size={20} /> : <LayoutGrid size={20} />}
       </CtrlButton>
-      <CtrlButton label={t("leave")} onClick={() => room.disconnect()} danger testId="leave">
+      {props.canRecord && (
+        <CtrlButton
+          label={props.recording ? t("stopRecording") : t("record")}
+          onClick={props.onRecord}
+          active={props.recording}
+          testId="toggle-record"
+        >
+          <Circle size={20} className={props.recording ? "fill-red-500 text-red-500" : ""} />
+        </CtrlButton>
+      )}
+      <CtrlButton label={t("leave")} onClick={props.onLeave} danger testId="leave">
         <LogOut size={20} />
       </CtrlButton>
     </div>

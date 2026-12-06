@@ -5,7 +5,8 @@ import { Header } from "@/components/ui/Header";
 import { getCurrentUser } from "@/server/session";
 import { db, schema } from "@/server/db";
 import { CreateMeetingForm } from "@/components/ui/CreateMeetingForm";
-import { CopyLinkButton } from "@/components/ui/CopyLinkButton";
+import { MeetingActions } from "@/components/ui/MeetingActions";
+import { nextOccurrence, type Recurrence } from "@/lib/schedule";
 import { Link } from "@/i18n/navigation";
 import { formatMeetingId } from "@/lib/ids";
 
@@ -28,9 +29,14 @@ export default async function DashboardPage({ params }: PageProps<"/[locale]/das
       <main className="mx-auto max-w-5xl px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-bold">{t("title")}</h1>
-          <span className="rounded-full bg-slate-200 px-3 py-1 text-sm">
-            {t("plan", { plan: user.plan === "pro" ? t("planPro") : t("planFree") })}
-          </span>
+          <div className="flex items-center gap-3 text-sm">
+            <Link href="/dashboard/recordings" className="text-brand underline">
+              {t("recordings")}
+            </Link>
+            <Link href="/settings/billing" className="rounded-full bg-slate-200 px-3 py-1" data-testid="plan-badge">
+              {t("plan", { plan: user.plan === "pro" ? t("planPro") : t("planFree") })}
+            </Link>
+          </div>
         </div>
         <CreateMeetingForm defaultTitle={t("defaultTitle", { name: user.name })} />
         <ul className="mt-6 flex flex-col gap-3" data-testid="meeting-list">
@@ -42,16 +48,25 @@ export default async function DashboardPage({ params }: PageProps<"/[locale]/das
                 <div className="text-sm text-slate-500" dir="ltr">
                   {formatMeetingId(m.id)}
                 </div>
-                <div className="text-xs text-slate-400">
-                  {t("created", { date: format.dateTime(m.createdAt, { dateStyle: "medium", timeStyle: "short" }) })}
+                <div className="text-xs text-slate-500" data-testid="meeting-when">
+                  {m.scheduledAt
+                    ? (() => {
+                        const next = nextOccurrence(m.scheduledAt, m.recurrence as Recurrence, m.recurrenceCount, m.timezone, m.durationMinutes);
+                        const when = next
+                          ? format.dateTime(next, { dateStyle: "full", timeStyle: "short", timeZone: m.timezone })
+                          : t("pastMeeting");
+                        return `📅 ${when}${m.recurrence !== "none" ? ` · 🔁 ${t(`every.${m.recurrence}`)}` : ""}`;
+                      })()
+                    : t("created", { date: format.dateTime(m.createdAt, { dateStyle: "medium", timeStyle: "short" }) })}
                   {m.passwordHash ? ` · 🔒 ${t("hasPassword")}` : ""}
+                  {m.waitingRoom ? ` · 🚪 ${t("waitingRoom")}` : ""}
                 </div>
               </div>
-              <div className="flex gap-2">
-                <CopyLinkButton meetingId={m.id} label={t("copyLink")} />
+              <div className="flex flex-col items-end gap-2">
                 <Link className="btn-primary" href={`/m/${m.id}`}>
                   {t("start")}
                 </Link>
+                <MeetingActions meetingId={m.id} />
               </div>
             </li>
           ))}

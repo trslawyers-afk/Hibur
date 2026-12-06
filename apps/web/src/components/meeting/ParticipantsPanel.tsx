@@ -5,9 +5,27 @@ import { Mic, MicOff, Video, VideoOff, X } from "lucide-react";
 import type { Participant } from "livekit-client";
 import { parseMeta } from "./chat";
 
-export function ParticipantsPanel(props: { participants: Participant[]; localIdentity: string; onClose: () => void }) {
+type Api = (path: string, body?: unknown) => Promise<{ ok: boolean; data: { error?: string } }>;
+
+export function ParticipantsPanel(props: {
+  participants: Participant[];
+  localIdentity: string;
+  myRole: "host" | "cohost" | "participant";
+  waitingRoom: boolean;
+  api: Api;
+  onClose: () => void;
+  onError: (msg: string) => void;
+}) {
   const t = useTranslations("room");
+  const th = useTranslations("host");
   const tc = useTranslations("chat");
+  const isMod = props.myRole === "host" || props.myRole === "cohost";
+
+  async function act(body: unknown) {
+    const r = await props.api("moderate", body);
+    if (!r.ok) props.onError(th("actionFailed"));
+  }
+
   return (
     <aside className="flex h-full w-full flex-col bg-white text-slate-900 sm:w-80" data-testid="people-panel">
       <div className="flex items-center justify-between border-b p-3">
@@ -16,22 +34,71 @@ export function ParticipantsPanel(props: { participants: Participant[]; localIde
           <X size={18} />
         </button>
       </div>
+      {isMod && (
+        <div className="flex flex-wrap items-center gap-2 border-b p-3 text-sm">
+          <button className="btn-secondary px-3 py-1 text-sm" onClick={() => act({ action: "mute_all" })} data-testid="mute-all">
+            {th("muteAll")}
+          </button>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={props.waitingRoom}
+              onChange={(e) => act({ action: "set_waiting_room", enabled: e.target.checked })}
+              data-testid="waiting-room-toggle"
+            />
+            {th("waitingRoom")}
+          </label>
+        </div>
+      )}
       <ul className="flex-1 divide-y overflow-y-auto">
         {props.participants.map((p) => {
           const { role } = parseMeta(p.metadata);
+          const isMe = p.identity === props.localIdentity;
           return (
-            <li key={p.identity} className="flex items-center justify-between gap-2 p-3 text-sm" data-testid="participant-row">
-              <div className="min-w-0">
-                <span className="truncate font-medium">{p.name || p.identity}</span>{" "}
-                {p.identity === props.localIdentity && <span className="text-slate-500">{t("you")}</span>}
-                {role !== "participant" && (
-                  <span className="ms-2 rounded bg-brand/10 px-1.5 py-0.5 text-xs text-brand">{t(role)}</span>
-                )}
+            <li key={p.identity} className="p-3 text-sm" data-testid="participant-row" data-name={p.name}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="truncate font-medium">{p.name || p.identity}</span>{" "}
+                  {isMe && <span className="text-slate-500">{t("you")}</span>}
+                  {role !== "participant" && (
+                    <span className="ms-2 rounded bg-brand/10 px-1.5 py-0.5 text-xs text-brand" data-testid="role-badge">
+                      {t(role)}
+                    </span>
+                  )}
+                </div>
+                <div className="flex shrink-0 gap-1 text-slate-500">
+                  {p.isMicrophoneEnabled ? <Mic size={16} /> : <MicOff size={16} className="text-red-600" />}
+                  {p.isCameraEnabled ? <Video size={16} /> : <VideoOff size={16} className="text-red-600" />}
+                </div>
               </div>
-              <div className="flex shrink-0 gap-1 text-slate-500">
-                {p.isMicrophoneEnabled ? <Mic size={16} /> : <MicOff size={16} className="text-red-600" />}
-                {p.isCameraEnabled ? <Video size={16} /> : <VideoOff size={16} className="text-red-600" />}
-              </div>
+              {isMod && !isMe && role !== "host" && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {p.isMicrophoneEnabled && (
+                    <button className="rounded border px-2 py-0.5 text-xs hover:bg-slate-100" onClick={() => act({ action: "mute", identity: p.identity })} data-testid="mute-one">
+                      {th("mute")}
+                    </button>
+                  )}
+                  {props.myRole === "host" &&
+                    (role === "cohost" ? (
+                      <button className="rounded border px-2 py-0.5 text-xs hover:bg-slate-100" onClick={() => act({ action: "remove_cohost", identity: p.identity })}>
+                        {th("removeCohost")}
+                      </button>
+                    ) : (
+                      <button className="rounded border px-2 py-0.5 text-xs hover:bg-slate-100" onClick={() => act({ action: "make_cohost", identity: p.identity })} data-testid="make-cohost">
+                        {th("makeCohost")}
+                      </button>
+                    ))}
+                  {!(props.myRole === "cohost" && role === "cohost") && (
+                    <button
+                      className="rounded border border-red-300 px-2 py-0.5 text-xs text-red-700 hover:bg-red-50"
+                      onClick={() => confirm(th("removeConfirm", { name: p.name || p.identity })) && act({ action: "remove", identity: p.identity })}
+                      data-testid="remove-participant"
+                    >
+                      {th("remove")}
+                    </button>
+                  )}
+                </div>
+              )}
             </li>
           );
         })}
