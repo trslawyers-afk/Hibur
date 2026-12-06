@@ -1,0 +1,8 @@
+packages:
+  - "apps/*"
+  - "config"
+onlyBuiltDependencies:
+  - "@node-rs/argon2"
+  - esbuild
+  - sharp
+  - "@tailwindcss/oxide"

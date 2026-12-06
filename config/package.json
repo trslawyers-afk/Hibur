@@ -1,0 +1,9 @@
+{
+  "name": "@hibur/config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./product.config.ts",
+  "types": "./product.config.ts",
+  "exports": { ".": "./product.config.ts" }
+}

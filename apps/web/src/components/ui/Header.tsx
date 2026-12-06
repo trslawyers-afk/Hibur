@@ -1,0 +1,44 @@
+import { getTranslations } from "next-intl/server";
+import { product } from "@hibur/config";
+import { Link } from "@/i18n/navigation";
+import { getCurrentUser } from "@/server/session";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import { LogoutButton } from "./LogoutButton";
+import { getLocale } from "next-intl/server";
+
+export async function Header() {
+  const t = await getTranslations("common");
+  const user = await getCurrentUser();
+  const locale = await getLocale();
+  return (
+    <header className="border-b border-slate-200 bg-white">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
+        <Link href="/" className="flex items-center gap-2 text-xl font-bold text-brand">
+          <span className="inline-block h-7 w-7 rounded-lg bg-brand" aria-hidden />
+          {locale === "he" ? product.nameHe : product.name}
+        </Link>
+        <nav className="flex items-center gap-3 text-sm">
+          {user ? (
+            <>
+              <Link href="/dashboard" className="hover:text-brand">
+                {t("dashboard")}
+              </Link>
+              <span className="hidden text-slate-500 sm:inline">{user.name}</span>
+              <LogoutButton label={t("logout")} />
+            </>
+          ) : (
+            <>
+              <Link href="/login" className="hover:text-brand">
+                {t("login")}
+              </Link>
+              <Link href="/register" className="btn-primary py-1.5">
+                {t("register")}
+              </Link>
+            </>
+          )}
+          <LanguageSwitcher />
+        </nav>
+      </div>
+    </header>
+  );
+}

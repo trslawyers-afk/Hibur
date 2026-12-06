@@ -1,0 +1,17 @@
+# LiveKit SFU configuration (local development).
+# API keys come from the LIVEKIT_KEYS environment variable (see docker-compose.yml / .env).
+port: 7880
+rtc:
+  tcp_port: 7881
+  # One UDP port for all media (simpler firewall / Docker setup)
+  udp_port: 7882
+  use_external_ip: false
+redis:
+  address: redis:6379
+room:
+  # Rooms are created only by our server (so plan limits can't be bypassed)
+  auto_create: false
+  max_participants: 100
+  empty_timeout: 300
+logging:
+  level: info
