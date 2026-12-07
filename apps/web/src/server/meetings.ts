@@ -68,6 +68,7 @@ export interface JoinInfo {
   role: Role;
   endsAt: string | null;
   title: string;
+  recordingAvailable: boolean;
 }
 
 export type JoinResult =
@@ -122,6 +123,8 @@ async function admit(opts: { meeting: Meeting; owner: User; displayName: string;
   const { meeting, owner } = opts;
   const limits = limitsForPlan(owner.plan);
   const rs = roomService();
+  // Serverless hosting has no background timer: close timed-out meetings whenever someone joins
+  if (process.env.VERCEL) await reapExpiredMeetingsThrottled();
 
   let endsAt = meeting.endsAt;
   let participants = 0;
@@ -171,6 +174,7 @@ async function admit(opts: { meeting: Meeting; owner: User; displayName: string;
     role: opts.role,
     endsAt: endsAt?.toISOString() ?? null,
     title: meeting.title,
+    recordingAvailable: env.STORAGE_PROVIDER !== "none",
   };
 }
 
@@ -234,6 +238,14 @@ export async function decideJoinRequest(meetingId: string, requestId: string | "
 }
 
 /** Closes rooms whose plan time is over. Called periodically from instrumentation.ts */
+let lastReap = 0;
+/** At most every 20 seconds per server instance */
+export async function reapExpiredMeetingsThrottled(): Promise<void> {
+  if (Date.now() - lastReap < 20_000) return;
+  lastReap = Date.now();
+  await reapExpiredMeetings().catch((e) => console.error("reaper failed", e));
+}
+
 export async function reapExpiredMeetings(now = new Date()): Promise<number> {
   const expired: Meeting[] = await db
     .select()

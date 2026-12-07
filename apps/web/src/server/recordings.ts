@@ -7,6 +7,7 @@ import { egress, patchRoomMeta, type AuthedParticipant } from "@/server/livekit"
 import { getMeetingWithOwner } from "@/server/meetings";
 import { limitsForPlan } from "@/lib/limits";
 import { storage } from "@/server/providers/storage";
+import { env } from "@/server/env";
 
 export type RecordingError = "not_found" | "plan_forbids" | "already_recording" | "not_recording" | "egress_unavailable";
 
@@ -14,6 +15,7 @@ export async function startRecording(meetingId: string, actor: AuthedParticipant
   const found = await getMeetingWithOwner(meetingId);
   if (!found) return { error: "not_found" };
   if (!limitsForPlan(found.owner.plan).recording) return { error: "plan_forbids" };
+  if (env.STORAGE_PROVIDER === "none") return { error: "egress_unavailable" };
   const active = await db.query.recordings.findFirst({
     where: and(eq(schema.recordings.meetingId, meetingId), eq(schema.recordings.status, "recording")),
   });

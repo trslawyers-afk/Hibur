@@ -5,7 +5,8 @@ import createNextIntlPlugin from "next-intl/plugin";
 const repoRoot = path.resolve(process.cwd(), "../..");
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  // Docker image needs a standalone build; Vercel builds its own way
+  output: process.env.VERCEL ? undefined : "standalone",
   outputFileTracingRoot: repoRoot,
   turbopack: { root: repoRoot },
   transpilePackages: ["@hibur/config"],

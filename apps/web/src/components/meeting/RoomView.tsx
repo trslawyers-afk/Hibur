@@ -201,7 +201,7 @@ export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInf
         unread={unread}
         participantCount={participants.length}
         onError={setToast}
-        canRecord={isMod}
+        canRecord={isMod && info.recordingAvailable !== false}
         recording={!!meta.recording}
         onRecord={toggleRecording}
         onLeave={() => (myRole === "host" ? setDialog("leave") : room.disconnect())}

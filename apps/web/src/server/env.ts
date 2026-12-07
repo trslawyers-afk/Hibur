@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { hostedDefaults } from "@/lib/hosted-env";
+
 
 const schema = z.object({
   DATABASE_URL: z.string().default("postgres://hibur:hibur@localhost:5432/hibur"),
@@ -18,7 +20,8 @@ const schema = z.object({
   OWNER_EMAILS: z.string().default(""),
 
   // ---- Storage (recordings). Default: MinIO in Docker. Works with AWS S3 / Cloudflare R2 too.
-  STORAGE_PROVIDER: z.enum(["s3"]).default("s3"),
+  /** "none" turns recording off (hosted setup without storage) */
+  STORAGE_PROVIDER: z.enum(["s3", "none"]).default("s3"),
   S3_ENDPOINT: z.string().default("http://localhost:9000"),
   S3_REGION: z.string().default("us-east-1"),
   S3_BUCKET: z.string().default("hibur-recordings"),
@@ -36,7 +39,7 @@ const schema = z.object({
 });
 
 function load() {
-  const parsed = schema.safeParse(process.env);
+  const parsed = schema.safeParse(hostedDefaults(process.env as Record<string, string | undefined>));
   if (!parsed.success) {
     // During `next build` env vars may be missing; fall back to obviously-fake dev values.
     if (process.env.NEXT_PHASE === "phase-production-build") {

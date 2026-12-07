@@ -17,6 +17,8 @@ export interface JoinInfo {
   role: "host" | "cohost" | "participant";
   endsAt: string | null;
   title: string;
+  /** False when the server has no recording storage (free hosted setup) */
+  recordingAvailable?: boolean;
 }
 
 type Phase =
