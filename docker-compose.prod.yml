@@ -1,0 +1,30 @@
+# Internet server overrides. Used automatically on the server through COMPOSE_FILE in .env
+# (written by deploy/install.sh). Not used on your own computer.
+services:
+  gateway:
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      HIBUR_DOMAIN: ${HIBUR_DOMAIN}
+    volumes: !override
+      - ./infra/caddy/Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+
+  # Media ports only. Signalling (7880) goes through the gateway on 443.
+  livekit:
+    ports: !override
+      - "7881:7881"
+      - "7882:7882/udp"
+
+  # The app is reached only through the gateway (HTTPS)
+  web:
+    ports: !reset []
+
+  # Transcription + summary need a lot of memory: on only when install.sh
+  # found enough RAM (COMPOSE_PROFILES=ai in .env)
+  ollama:
+    profiles: ["ai"]
+  ai-worker:
+    profiles: ["ai"]

@@ -105,7 +105,7 @@ test("free plan cannot record; Pro records with participant consent and only the
   await late.getByTestId("consent-decline").click();
   await expect(late.getByTestId("left-screen")).toBeVisible();
 
-  await page.waitForTimeout(Number(process.env.REC_WAIT ?? 8000));
+  await page.waitForTimeout(Number(process.env.REC_WAIT ?? 20000));
   await page.getByTestId("toggle-record").click();
   await expect(page.getByTestId("recording-indicator")).toBeHidden({ timeout: 30_000 });
 

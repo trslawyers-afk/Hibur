@@ -168,7 +168,8 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY}
       S3_FORCE_PATH_STYLE: "true"
       EMAIL_PROVIDER: smtp
-      SMTP_URL: smtp://mailpit:1025
+      SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}
+      EMAIL_FROM: ${EMAIL_FROM:-Hibur <no-reply@hibur.local>}
       PAYMENT_PROVIDER: mock
       OWNER_EMAILS: ${OWNER_EMAILS:-}
     ports:

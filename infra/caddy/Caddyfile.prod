@@ -1,0 +1,9 @@
+# Internet server (see docs/deploy.md). Caddy gets a free Let's Encrypt certificate
+# for HIBUR_DOMAIN automatically and renews it. http:// redirects to https://.
+{$HIBUR_DOMAIN} {
+	encode gzip
+	# Video server signalling (LiveKit) on the same address as the app
+	@livekit path /rtc /rtc/* /twirp/*
+	reverse_proxy @livekit livekit:7880
+	reverse_proxy web:3000
+}
