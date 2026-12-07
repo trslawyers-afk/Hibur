@@ -74,6 +74,14 @@ export async function handleEgressEvent(ev: WebhookEvent) {
       })
       .where(eq(schema.recordings.egressId, info.egressId));
     await patchRoomMeta(info.roomName, { recording: false, recordingId: null }).catch(() => {});
+    if (ok) {
+      // Stage 3: automatically transcribe + summarize if the owner's plan includes it
+      const rec = await db.query.recordings.findFirst({ where: eq(schema.recordings.egressId, info.egressId) });
+      if (rec) {
+        const { enqueueTranscription } = await import("@/server/transcripts");
+        await enqueueTranscription(rec.id).catch((e) => console.error("enqueue transcription", e));
+      }
+    }
   }
 }
 
@@ -85,11 +93,31 @@ export async function deleteRecording(id: string) {
   await audit("recording.delete", { userId: rec.ownerId, meetingId: rec.meetingId, details: { recordingId: id } });
 }
 
-/** Retention policy from config/product.config.ts → privacy.recordingRetentionDays */
+/**
+ * Retention policy from config/product.config.ts → privacy.recordingRetentionDays.
+ * Deletes the video file but keeps the row (status "expired") so the transcript,
+ * which has its own retention (privacy.transcriptRetentionDays), stays available.
+ * Rows with neither video nor transcript are removed entirely.
+ */
 export async function applyRecordingRetention() {
   if (privacy.recordingRetentionDays == null) return 0;
   const cutoff = new Date(Date.now() - privacy.recordingRetentionDays * 86400_000);
-  const old = await db.select({ id: schema.recordings.id }).from(schema.recordings).where(lt(schema.recordings.startedAt, cutoff));
-  for (const r of old) await deleteRecording(r.id);
-  return old.length;
+  const old = await db
+    .select({ id: schema.recordings.id, storageKey: schema.recordings.storageKey, ownerId: schema.recordings.ownerId, status: schema.recordings.status })
+    .from(schema.recordings)
+    .where(lt(schema.recordings.startedAt, cutoff));
+  let n = 0;
+  for (const r of old) {
+    const hasTranscript = await db.query.transcripts.findFirst({ where: eq(schema.transcripts.recordingId, r.id) });
+    if (!hasTranscript) {
+      await deleteRecording(r.id);
+      n++;
+    } else if (r.status !== "expired") {
+      await storage().deleteObject(r.storageKey).catch((e) => console.warn("storage delete", e));
+      await db.update(schema.recordings).set({ status: "expired" }).where(eq(schema.recordings.id, r.id));
+      await audit("recording.expired", { userId: r.ownerId, details: { recordingId: r.id } });
+      n++;
+    }
+  }
+  return n;
 }

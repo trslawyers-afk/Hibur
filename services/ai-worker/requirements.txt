@@ -1,0 +1,5 @@
+faster-whisper==1.2.1
+psycopg[binary]==3.3.*
+boto3==1.44.*
+httpx==0.28.*
+av>=14,<16  # faster-whisper 1.2.x uses an argument removed in PyAV 16

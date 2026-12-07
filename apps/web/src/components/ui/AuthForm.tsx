@@ -79,7 +79,13 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       {mode === "register" && (
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" name="acceptPrivacy" required className="mt-1" />
-          <span>{t("privacyConsent")}</span>
+          <span>
+            {t("privacyConsent")} (
+            <Link className="text-brand underline" href="/privacy" target="_blank">
+              {t("privacyPolicyLink")}
+            </Link>
+            )
+          </span>
         </label>
       )}
       {error && (

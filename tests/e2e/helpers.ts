@@ -40,3 +40,15 @@ export async function newGuest(browser: Browser) {
 export async function expectTiles(page: Page, count: number) {
   await expect(page.locator(".lk-participant-tile")).toHaveCount(count);
 }
+
+/** Upgrades the signed-in user to the Pro plan through the mock (test-mode) checkout. */
+export async function upgradeToPro(page: Page) {
+  await page.goto("/settings/billing");
+  await expect(page.getByTestId("test-mode")).toBeVisible();
+  await page.getByTestId("upgrade").click();
+  await page.waitForURL(/billing\/checkout/);
+  await page.getByTestId("mock-pay").click();
+  await page.waitForURL(/settings\/billing/);
+  await expect(page.getByTestId("current-plan")).toContainText("מקצועית");
+  await page.goto("/dashboard");
+}

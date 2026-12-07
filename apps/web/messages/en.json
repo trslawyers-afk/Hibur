@@ -13,7 +13,9 @@
     "back": "Back",
     "copy": "Copy",
     "copied": "Copied!",
-    "pricing": "Pricing"
+    "pricing": "Pricing",
+    "settings": "Settings",
+    "privacy": "Privacy"
   },
   "home": {
     "title": "Meetings, one click away",
@@ -38,7 +40,8 @@
     "emailTaken": "This email is already registered",
     "passwordRule": "At least 8 characters",
     "rateLimited": "Too many attempts. Try again in a minute.",
-    "privacyConsent": "I have read and agree to the privacy policy and terms of use"
+    "privacyConsent": "I have read and agree to the privacy policy and terms of use",
+    "privacyPolicyLink": "privacy policy"
   },
   "dashboard": {
     "title": "My meetings",
@@ -169,7 +172,7 @@
   },
   "recording": {
     "consentTitle": "This meeting is being recorded",
-    "consentText": "The host is recording this meeting (video, audio and screen sharing). The recording is available to the meeting owner only. If you do not agree, you can leave.",
+    "consentText": "The host is recording this meeting (video, audio and screen share). The recording, and the transcript and summary created from it, are kept by the meeting owner only. If you do not agree, you can leave the meeting.",
     "agree": "I agree, continue",
     "leave": "Leave meeting",
     "recordingNow": "Recording",
@@ -194,8 +197,16 @@
       "recording": "Recording…",
       "processing": "Processing…",
       "ready": "Ready",
-      "failed": "Failed"
-    }
+      "failed": "Failed",
+      "expired": "Video deleted (retention); transcript kept"
+    },
+    "transcribing": "Transcribing… {progress}%",
+    "transcriptReady": "✓ Transcript and summary ready",
+    "transcriptOnly": "✓ Transcript ready",
+    "transcriptFailed": "Transcription failed",
+    "openTranscript": "Transcript & summary",
+    "summarizing": "Summarizing… {progress}%",
+    "queued": "Waiting for transcription…"
   },
   "pricing": {
     "title": "Plans & pricing",
@@ -228,5 +239,94 @@
     "checkoutTitle": "Checkout",
     "month": "month",
     "payTest": "Pay (test)"
+  },
+  "transcript": {
+    "back": "Back to recordings",
+    "summary": "Summary",
+    "keyPoints": "Key points",
+    "decisions": "Decisions",
+    "actionItems": "Action items",
+    "owner": "Owner",
+    "due": "Due",
+    "transcript": "Full transcript",
+    "downloadTxt": "Download text",
+    "downloadVtt": "Subtitles (VTT)",
+    "delete": "Delete transcript",
+    "deleteConfirm": "Permanently delete the transcript and summary?",
+    "redo": "Transcribe again",
+    "start": "Transcribe & summarize",
+    "startFailed": "Could not start right now",
+    "none": "This recording has no transcript yet.",
+    "proOnly": "Transcription and summaries are available on the Pro plan.",
+    "upgrade": "Upgrade",
+    "failed": "Transcription failed. You can try again. If it keeps failing, check that the ai-worker is running (see README).",
+    "slowNote": "Transcription runs on your own computer with no external service. On a regular CPU it takes about half the meeting length; the first run downloads the models (~5GB).",
+    "summaryPending": "The summary will appear when processing finishes…",
+    "noSummary": "No summary was created (summary model unavailable).",
+    "aiNote": "This summary was generated automatically by an AI model and may contain mistakes.",
+    "stage": {
+      "queued": "Waiting in queue…",
+      "download": "Preparing the recording…",
+      "transcribing": "Transcribing…",
+      "summarizing": "Summarizing…"
+    }
+  },
+  "privacySettings": {
+    "title": "Privacy & data",
+    "retentionTitle": "How long data is kept",
+    "retention": "Video recordings are deleted automatically after {recordings} days. Transcripts and summaries are deleted after {transcripts} days. You can delete any recording or transcript at any time.",
+    "policyLink": "Privacy policy",
+    "exportTitle": "Download my data",
+    "exportText": "A JSON file with everything we store about you: account details, meetings, recordings, transcripts, consents, subscription and activity log.",
+    "exportButton": "Download my data",
+    "deleteTitle": "Delete account",
+    "deleteText": "Permanently deletes your account and everything it owns: meetings, recording files, transcripts, summaries and subscription. This cannot be undone.",
+    "passwordLabel": "Your current password",
+    "understand": "I understand all data will be permanently deleted",
+    "deleteButton": "Permanently delete account",
+    "deleteConfirm": "Are you sure? All data will be deleted and cannot be recovered.",
+    "wrongPassword": "Wrong password",
+    "rateLimited": "Too many attempts. Try again in a minute.",
+    "deleteFailed": "Deletion failed. Please try again."
+  },
+  "privacyPolicy": {
+    "templateNotice": "⚠️ This is a template only, not a binding privacy policy. Before going live it must be completed and reviewed by a lawyer (Israeli Privacy Protection Law incl. Amendment 13, and GDPR for EU users).",
+    "title": "{name} privacy policy",
+    "collect": {
+      "title": "What we collect",
+      "text": "Account details (name, email, hashed password), meetings you create, chat messages sent during a meeting (not stored by us), recordings you choose to make, and the transcripts and summaries created from them. We also keep an activity log for security."
+    },
+    "use": {
+      "title": "How we use it",
+      "text": "To provide the service: running meetings, managing your account and subscription, security and abuse prevention. We do not sell personal data or use it for advertising."
+    },
+    "recordings": {
+      "title": "Recordings",
+      "text": "Recording starts only when the host chooses to, and every participant is notified and asked to agree. Anyone who does not agree leaves the meeting. Consent is logged. Recordings are accessible only to the meeting owner."
+    },
+    "ai": {
+      "title": "Automatic transcription and summaries",
+      "text": "On the Pro plan, recordings are transcribed and summarized automatically. By default this runs on {name}'s own servers with no third party involved. If an external provider is used, it will be listed here."
+    },
+    "sharing": {
+      "title": "Third parties",
+      "text": "[To complete: storage, payment, email and infrastructure providers, and the countries where data is stored.]"
+    },
+    "retention": {
+      "title": "Retention",
+      "text": "Video recordings are deleted automatically after {recordingDays} days and transcripts after {transcriptDays} days. You can delete them sooner at any time."
+    },
+    "rights": {
+      "title": "Your rights",
+      "text": "Access and download your data, correct it, and delete it. You can do all of this yourself on the \"Privacy & data\" page in your account, or by contacting us."
+    },
+    "security": {
+      "title": "Security",
+      "text": "Encrypted transport (HTTPS/TLS and DTLS-SRTP for media), random unguessable meeting links, hashed passwords (Argon2), rate limiting and an activity log."
+    },
+    "contact": {
+      "title": "Contact",
+      "text": "Privacy questions and requests: {email}. [To complete: details of the data protection officer, if required.]"
+    }
   }
 }

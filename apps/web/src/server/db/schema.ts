@@ -163,6 +163,71 @@ export const paymentSessions = pgTable("payment_sessions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Background AI jobs, processed by services/ai-worker (Python).
+ * The table is the queue: the worker claims rows with FOR UPDATE SKIP LOCKED.
+ */
+export const aiJobs = pgTable(
+  "ai_jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** "transcribe" (transcription + summary) */
+    type: text("type").notNull(),
+    recordingId: uuid("recording_id")
+      .notNull()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    /** Spoken language hint: "he" | "en" | "auto" */
+    language: text("language").notNull().default("he"),
+    /** queued | running | done | failed */
+    status: text("status").notNull().default("queued"),
+    /** Human-readable step for the UI: downloading | transcribing | summarizing */
+    stage: text("stage"),
+    /** 0–100 */
+    progress: integer("progress").notNull().default(0),
+    attempts: integer("attempts").notNull().default(0),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("ai_jobs_status_idx").on(t.status, t.createdAt), index("ai_jobs_recording_idx").on(t.recordingId)],
+);
+
+export interface TranscriptSegment {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface MeetingSummary {
+  summary: string;
+  key_points: string[];
+  decisions: string[];
+  action_items: { task: string; owner: string | null; due: string | null }[];
+}
+
+export const transcripts = pgTable(
+  "transcripts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    recordingId: uuid("recording_id")
+      .notNull()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    meetingId: text("meeting_id").notNull(),
+    language: text("language"),
+    text: text("text").notNull(),
+    segments: jsonb("segments").$type<TranscriptSegment[]>().notNull(),
+    summary: jsonb("summary").$type<MeetingSummary | null>(),
+    transcriptionModel: text("transcription_model"),
+    summaryModel: text("summary_model"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("transcripts_recording_idx").on(t.recordingId), index("transcripts_owner_idx").on(t.ownerId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Recording = typeof recordings.$inferSelect;
 export type Meeting = typeof meetings.$inferSelect;

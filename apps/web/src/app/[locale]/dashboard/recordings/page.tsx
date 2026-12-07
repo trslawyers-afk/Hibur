@@ -5,6 +5,8 @@ import { Header } from "@/components/ui/Header";
 import { getCurrentUser } from "@/server/session";
 import { db, schema } from "@/server/db";
 import { DeleteRecordingButton } from "@/components/ui/DeleteRecordingButton";
+import { AutoRefresh } from "@/components/ui/TranscriptControls";
+import { latestJobs } from "@/server/transcripts";
 
 export default async function RecordingsPage({ params }: PageProps<"/[locale]/dashboard/recordings">) {
   const { locale } = await params;
@@ -22,15 +24,23 @@ export default async function RecordingsPage({ params }: PageProps<"/[locale]/da
       durationSeconds: schema.recordings.durationSeconds,
       sizeBytes: schema.recordings.sizeBytes,
       title: schema.meetings.title,
+      transcriptId: schema.transcripts.id,
+      hasSummary: schema.transcripts.summary,
     })
     .from(schema.recordings)
     .innerJoin(schema.meetings, eq(schema.meetings.id, schema.recordings.meetingId))
+    .leftJoin(schema.transcripts, eq(schema.transcripts.recordingId, schema.recordings.id))
     .where(eq(schema.recordings.ownerId, user.id))
     .orderBy(desc(schema.recordings.startedAt));
+  const jobs = await latestJobs(rows.map((r) => r.id));
+  const anyActive =
+    rows.some((r) => r.status === "recording" || r.status === "processing") ||
+    [...jobs.values()].some((j) => j.status === "queued" || j.status === "running");
 
   return (
     <>
       <Header />
+      <AutoRefresh active={anyActive} seconds={8} />
       <main className="mx-auto max-w-5xl px-4 py-8">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold">{t("title")}</h1>
@@ -60,8 +70,35 @@ export default async function RecordingsPage({ params }: PageProps<"/[locale]/da
                     {" · "}
                     {t(`status.${r.status}`)}
                   </div>
+                  {(() => {
+                    const job = jobs.get(r.id);
+                    if (job && (job.status === "queued" || job.status === "running"))
+                      return (
+                        <div className="mt-1 text-xs text-brand" data-testid="transcript-status">
+                          {t(job.stage === "summarizing" ? "summarizing" : job.status === "queued" ? "queued" : "transcribing", { progress: job.progress })}
+                        </div>
+                      );
+                    if (r.transcriptId)
+                      return (
+                        <div className="mt-1 text-xs text-emerald-700" data-testid="transcript-status">
+                          {r.hasSummary ? t("transcriptReady") : t("transcriptOnly")}
+                        </div>
+                      );
+                    if (job?.status === "failed")
+                      return (
+                        <div className="mt-1 text-xs text-red-700" data-testid="transcript-status">
+                          {t("transcriptFailed")}
+                        </div>
+                      );
+                    return null;
+                  })()}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {(r.status === "ready" || r.transcriptId) && (
+                    <Link className="btn-primary" href={`/dashboard/recordings/${r.id}`} data-testid="open-transcript">
+                      {t("openTranscript")}
+                    </Link>
+                  )}
                   {r.status === "ready" && (
                     <a className="btn-secondary" href={`/api/recordings/${r.id}?download=1`} data-testid="download-recording">
                       {t("download")}

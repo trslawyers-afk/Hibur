@@ -80,6 +80,51 @@ services:
     ports:
       - "127.0.0.1:8025:8025"
 
+  # Local LLM for meeting summaries (free). Models are stored in the ollama volume.
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+    environment:
+      OLLAMA_KEEP_ALIVE: 5m
+
+  # Transcription (faster-whisper, Hebrew model by ivrit-ai) + summary (Ollama).
+  # First run downloads ~1.6 GB (Whisper) + ~3.3 GB (summary model) into volumes.
+  ai-worker:
+    build:
+      context: services/ai-worker
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://hibur:${POSTGRES_PASSWORD:-hibur}@postgres:5432/hibur
+      S3_ENDPOINT: http://storage:9000
+      S3_BUCKET: hibur-recordings
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-hibur}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      TRANSCRIPTION_PROVIDER: ${TRANSCRIPTION_PROVIDER:-faster_whisper}
+      WHISPER_MODEL: ${WHISPER_MODEL:-ivrit-ai/whisper-large-v3-turbo-ct2}
+      WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
+      WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
+      TRANSCRIPTION_API_URL: ${TRANSCRIPTION_API_URL:-}
+      TRANSCRIPTION_API_KEY: ${TRANSCRIPTION_API_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:4b}
+      LLM_API_URL: ${LLM_API_URL:-https://api.openai.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_API_MODEL: ${LLM_API_MODEL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      HF_HUB_DISABLE_XET: "1"
+    volumes:
+      - models:/models
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+      storage:
+        condition: service_started
+
   web:
     build:
       context: .
@@ -119,3 +164,5 @@ services:
 volumes:
   pgdata:
   storagedata:
+  ollama:
+  models:

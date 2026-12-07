@@ -26,6 +26,9 @@ export async function Header() {
               <Link href="/dashboard" className="hover:text-brand">
                 {t("dashboard")}
               </Link>
+              <Link href="/settings/privacy" className="hover:text-brand" data-testid="nav-privacy">
+                {t("privacy")}
+              </Link>
               <span className="hidden text-slate-500 sm:inline">{user.name}</span>
               <LogoutButton label={t("logout")} />
             </>

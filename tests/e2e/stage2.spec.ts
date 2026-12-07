@@ -1,16 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
-import { createMeeting, expectTiles, joinMeeting, newGuest, registerHost } from "./helpers";
+import { expect, test } from "@playwright/test";
+import { createMeeting, expectTiles, joinMeeting, newGuest, registerHost, upgradeToPro } from "./helpers";
 
-async function upgradeToPro(page: Page) {
-  await page.goto("/settings/billing");
-  await expect(page.getByTestId("test-mode")).toBeVisible();
-  await page.getByTestId("upgrade").click();
-  await page.waitForURL(/billing\/checkout/);
-  await page.getByTestId("mock-pay").click();
-  await page.waitForURL(/settings\/billing/);
-  await expect(page.getByTestId("current-plan")).toContainText("מקצועית");
-  await page.goto("/dashboard");
-}
 
 test("waiting room: guest waits until the host admits; a denied guest cannot enter", async ({ page, browser }) => {
   await registerHost(page, "מארח");

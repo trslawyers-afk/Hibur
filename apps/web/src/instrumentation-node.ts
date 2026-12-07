@@ -37,7 +37,9 @@ export async function registerNode() {
 
   // 4) Privacy retention: delete old recordings (config: privacy.recordingRetentionDays)
   const { applyRecordingRetention } = await import("@/server/recordings");
+  const { applyTranscriptRetention } = await import("@/server/transcripts");
   setInterval(() => {
     applyRecordingRetention().catch((e) => console.error("retention failed", e));
+    applyTranscriptRetention().catch((e) => console.error("transcript retention failed", e));
   }, 60 * 60_000);
 }
