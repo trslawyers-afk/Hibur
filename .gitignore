@@ -8,3 +8,5 @@ playwright-report
 apps/web/next-env.d.ts
 *.tsbuildinfo
 *.zip
+__pycache__/
+.pytest_cache/
