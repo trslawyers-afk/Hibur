@@ -10,6 +10,7 @@ if [ ! -f .env ]; then
   echo "Created .env with random secrets"
 fi
 # Upgrade an older .env with settings added in later stages
+grep -q '^OWNER_EMAILS=' .env || printf '\n# Emails that get everything free and unlimited (comma-separated)\nOWNER_EMAILS=\n' >> .env
 if ! grep -q '^S3_SECRET_KEY=' .env; then
   printf '\nS3_ACCESS_KEY=hibur\nS3_SECRET_KEY=%s\nAPP_URL=http://localhost:3000\n' "$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 48)" >> .env
 fi

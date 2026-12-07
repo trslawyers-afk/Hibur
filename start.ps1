@@ -23,6 +23,9 @@ if (-not (Test-Path ".env")) {
 }
 
 # Upgrade an older .env with settings added in later stages
+if (-not (Select-String -Path ".env" -Pattern "^OWNER_EMAILS=" -Quiet)) {
+  [System.IO.File]::AppendAllText("$PSScriptRoot\.env", "`n# Emails that get everything free and unlimited (comma-separated)`nOWNER_EMAILS=`n", (New-Object System.Text.UTF8Encoding $false))
+}
 if (-not (Select-String -Path ".env" -Pattern "^S3_SECRET_KEY=" -Quiet)) {
   $s3 = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 48 | ForEach-Object { [char]$_ })
   [System.IO.File]::AppendAllText("$PSScriptRoot\.env", "`nS3_ACCESS_KEY=hibur`nS3_SECRET_KEY=$s3`nAPP_URL=http://localhost:3000`n", (New-Object System.Text.UTF8Encoding $false))

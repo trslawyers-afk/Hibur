@@ -170,6 +170,7 @@ services:
       EMAIL_PROVIDER: smtp
       SMTP_URL: smtp://mailpit:1025
       PAYMENT_PROVIDER: mock
+      OWNER_EMAILS: ${OWNER_EMAILS:-}
     ports:
       - "3000:3000"
     depends_on:

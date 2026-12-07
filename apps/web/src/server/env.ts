@@ -14,6 +14,8 @@ const schema = z.object({
   COOKIE_SECURE: z.enum(["true", "false"]).default("false"),
   /** Public base URL of the app (used in emails and calendar invites) */
   APP_URL: z.string().default("http://localhost:3000"),
+  /** Comma-separated emails that always get the full (pro) plan for free — e.g. the site owner */
+  OWNER_EMAILS: z.string().default(""),
 
   // ---- Storage (recordings). Default: MinIO in Docker. Works with AWS S3 / Cloudflare R2 too.
   STORAGE_PROVIDER: z.enum(["s3"]).default("s3"),

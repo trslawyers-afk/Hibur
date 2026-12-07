@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { security } from "@hibur/config";
 import { env } from "@/server/env";
+import { isOwnerEmail } from "@/lib/owners";
 import { db, schema } from "@/server/db";
 
 const COOKIE = "hibur_session";
@@ -43,5 +44,11 @@ export async function getCurrentUser() {
   const id = await getSessionUserId();
   if (!id) return null;
   const user = await db.query.users.findFirst({ where: eq(schema.users.id, id) });
-  return user ?? null;
+  if (!user) return null;
+  // Owners (OWNER_EMAILS in .env) always have the full plan, free, even after "cancel"
+  if (user.plan !== "pro" && isOwnerEmail(user.email, env.OWNER_EMAILS)) {
+    await db.update(schema.users).set({ plan: "pro" }).where(eq(schema.users.id, user.id));
+    return { ...user, plan: "pro" };
+  }
+  return user;
 }
