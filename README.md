@@ -198,6 +198,7 @@ GitHub בונה את האפליקציות אוטומטית. כדי להוריד 
 | רואים רק את עצמכם | ודאו ש-Docker Desktop רץ ושאין חומת אש שחוסמת את הפורטים 7880–7882. בהפעלה הראשונה Windows עשוי לשאול על חומת האש: אשרו "רשתות פרטיות" |
 | ההקלטה נשארת "בעיבוד" או נכשלת | ב-start.cmd מופיעה השורה `Media server IP: ...` עם כתובת המחשב ברשת. אם כתוב שם 127.0.0.1, כתבו את כתובת ה-IP של המחשב ב-`.env` בשורה `LIVEKIT_NODE_IP=` (את הכתובת מוצאים בפקודה `ipconfig`, בשורה IPv4 Address) |
 | הקלטה לא מתחילה במחשב חלש | ההקלטה צורכת בערך 1.5GB זיכרון ומעבד אחד. סגרו תוכנות כבדות |
+| `ports are not available` או `forbidden by its access permissions` | Windows שומר לעצמו חלק מהפורטים. לחצו לחיצה כפולה על **`fix-ports.cmd`** ואשרו את בקשת ההרשאה, ואז הפעילו שוב את `start.cmd`. אם זה לא עוזר, הפעילו מחדש את המחשב ונסו שוב |
 | פורט 3000 תפוס | סגרו תוכנה אחרת שמשתמשת בו, או שנו ב-`docker-compose.yml` את `"3000:3000"` ל-`"3001:3000"` |
 | ההקלטה נכשלת מיד אחרי עדכון | הריצו `docker compose restart egress livekit` ונסו שוב |
 | התמלול נשאר "ממתין" | הריצו `docker compose logs ai-worker`. אם כתוב שם שגיאת הורדה, בדקו את חיבור האינטרנט (בפעם הראשונה המודלים יורדים) |
@@ -272,7 +273,7 @@ tests/e2e/                    ← בדיקות Playwright מקצה לקצה
 
 ```bash
 pnpm install
-docker compose up -d postgres redis livekit
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis livekit
 cp .env apps/web/.env.local   # והוסיפו: LIVEKIT_API_URL=http://localhost:7880
 pnpm dev
 ```

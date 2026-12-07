@@ -11,8 +11,9 @@ services:
       POSTGRES_DB: hibur
     volumes:
       - pgdata:/var/lib/postgresql/data
-    ports:
-      - "127.0.0.1:5432:5432"
+    # No host port: only the other containers talk to the database.
+    # (Publishing 5432 fails on some Windows machines that reserve that port.)
+    # Developers who need it: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U hibur"]
       interval: 3s
@@ -21,8 +22,6 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:6379:6379"
 
   livekit:
     image: livekit/livekit-server:latest

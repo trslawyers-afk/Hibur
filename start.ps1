@@ -42,7 +42,11 @@ $env:LIVEKIT_NODE_IP = $nodeIp
 Write-Host "Media server IP: $nodeIp"
 
 docker compose up -d --build
-if ($LASTEXITCODE -ne 0) { Write-Host "Build failed. See the messages above." -ForegroundColor Red; Read-Host "Press Enter to close"; exit 1 }
+if ($LASTEXITCODE -ne 0) {
+  Write-Host "Build failed. See the messages above." -ForegroundColor Red
+  Write-Host "If the error says 'ports are not available': double-click fix-ports.cmd, then start.cmd again." -ForegroundColor Yellow
+  Read-Host "Press Enter to close"; exit 1
+}
 
 Write-Host "Waiting for the app to start..."
 for ($i = 0; $i -lt 90; $i++) {
