@@ -1,0 +1,14 @@
+{
+  "name": "@hibur/desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Windows (and macOS/Linux) app: a Tauri shell around the Hibur web app",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon ../../infra/brand/icon.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

@@ -80,6 +80,24 @@ services:
     ports:
       - "127.0.0.1:8025:8025"
 
+  # HTTPS gateway (Caddy) for phones / other computers on the home network:
+  #   https://<computer-ip>:8443  — app + video server on one secure address
+  #   http://<computer-ip>:8080/hibur-ca.crt — the local certificate to install on phones
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "8443:8443"
+      - "8080:8080"
+    environment:
+      HIBUR_LAN_IP: ${LIVEKIT_NODE_IP:-127.0.0.1}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on:
+      - web
+      - livekit
+
   # Local LLM for meeting summaries (free). Models are stored in the ollama volume.
   ollama:
     image: ollama/ollama:latest
@@ -162,6 +180,7 @@ services:
         condition: service_started
 
 volumes:
+  caddydata:
   pgdata:
   storagedata:
   ollama:

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { canShareScreen } from "@/lib/livekit-url";
 import { useTranslations } from "next-intl";
 import { useLocalParticipant } from "@livekit/components-react";
 import {
@@ -98,16 +99,18 @@ export function ControlBar(props: {
       >
         {isCameraEnabled ? <Video size={20} /> : <VideoOff size={20} />}
       </CtrlButton>
-      <CtrlButton
-        label={isScreenShareEnabled ? t("stopShare") : t("shareScreen")}
-        onClick={() =>
-          safe(() => localParticipant.setScreenShareEnabled(!isScreenShareEnabled, { audio: true }), t("screenShareError"))
-        }
-        active={isScreenShareEnabled}
-        testId="toggle-screen"
-      >
-        {isScreenShareEnabled ? <MonitorX size={20} /> : <MonitorUp size={20} />}
-      </CtrlButton>
+      {canShareScreen() && (
+        <CtrlButton
+          label={isScreenShareEnabled ? t("stopShare") : t("shareScreen")}
+          onClick={() =>
+            safe(() => localParticipant.setScreenShareEnabled(!isScreenShareEnabled, { audio: true }), t("screenShareError"))
+          }
+          active={isScreenShareEnabled}
+          testId="toggle-screen"
+        >
+          {isScreenShareEnabled ? <MonitorX size={20} /> : <MonitorUp size={20} />}
+        </CtrlButton>
+      )}
       <CtrlButton
         label={t("chat")}
         onClick={() => props.onPanel(props.panel === "chat" ? null : "chat")}

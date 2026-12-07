@@ -1,0 +1,40 @@
+# HTTPS gateway for local testing from phones and other computers on the home network.
+# One address serves both the app and the video server (LiveKit under /rtc).
+# Certificates come from a private local CA (no internet, no cost). Phones must trust
+# that CA once: download it from http://<computer-ip>:8080/hibur-ca.crt (see README).
+{
+	local_certs
+	skip_install_trust
+	# Browsers send no server name (SNI) when the address is an IP, so tell Caddy which certificate to use
+	default_sni {$HIBUR_LAN_IP:127.0.0.1}
+	pki {
+		ca local {
+			name "Hibur Local Development CA"
+		}
+	}
+}
+
+(app) {
+	encode gzip
+	@livekit path /rtc /rtc/* /twirp/*
+	reverse_proxy @livekit livekit:7880
+	reverse_proxy web:3000
+}
+
+https://localhost:8443, https://{$HIBUR_LAN_IP:127.0.0.1}:8443 {
+	import app
+}
+
+# Plain HTTP on port 8080: ONLY the public root certificate, for installing on phones.
+# (Never serve the whole pki folder: it contains the CA's private keys.)
+http://:8080 {
+	handle /hibur-ca.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+	handle {
+		respond "Hibur: download the certificate at /hibur-ca.crt" 404
+	}
+}

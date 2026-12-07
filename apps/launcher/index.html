@@ -1,0 +1,105 @@
+<!doctype html>
+<!--
+  Launcher shared by the desktop (Tauri) and mobile (Capacitor) apps.
+  The apps are thin shells around the web app: this page only remembers which
+  server to open (e.g. https://meet.example.com) and then navigates there.
+-->
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'" />
+    <title>Hibur</title>
+    <style>
+      :root { --brand: #0f766e; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+        font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; background: #f8fafc; color: #0f172a;
+      }
+      main { width: 100%; max-width: 420px; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px; box-shadow: 0 1px 3px #0001; }
+      .logo { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 700; color: var(--brand); margin-bottom: 18px; }
+      .logo i { width: 32px; height: 32px; border-radius: 9px; background: var(--brand); display: inline-block; }
+      label { display: block; font-size: 14px; margin-bottom: 6px; }
+      input { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 10px; direction: ltr; }
+      input:focus { outline: 2px solid var(--brand); border-color: transparent; }
+      button { width: 100%; margin-top: 14px; padding: 12px; font-size: 16px; font-weight: 600; color: #fff; background: var(--brand); border: 0; border-radius: 10px; cursor: pointer; }
+      .hint { font-size: 13px; color: #64748b; margin-top: 10px; line-height: 1.5; }
+      .err { color: #b91c1c; font-size: 14px; margin-top: 10px; min-height: 1em; }
+      .lang { margin-top: 18px; text-align: center; font-size: 13px; }
+      .lang a { color: var(--brand); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="logo"><i></i><span id="name">חיבור</span></div>
+      <form id="f" novalidate>
+        <label for="url" id="label">כתובת השרת</label>
+        <input id="url" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://" required />
+        <button id="go" type="submit">התחברות</button>
+        <div class="err" id="err" role="alert"></div>
+        <p class="hint" id="hint"></p>
+      </form>
+      <div class="lang"><a href="#" id="switch">English</a></div>
+    </main>
+    <script>
+      (function () {
+        var KEY = "hibur.server";
+        var T = {
+          he: { dir: "rtl", name: "חיבור", label: "כתובת השרת", go: "התחברות", sw: "English",
+                hint: "הכתובת שקיבלתם, למשל https://meet.example.com. לבדיקה בבית מהטלפון: https://<כתובת המחשב>:8443",
+                bad: "כתובת לא תקינה. היא צריכה להתחיל ב-https:// (או http://localhost)" },
+          en: { dir: "ltr", name: "Hibur", label: "Server address", go: "Connect", sw: "עברית",
+                hint: "The address you were given, e.g. https://meet.example.com. For home testing from a phone: https://<computer-ip>:8443",
+                bad: "Invalid address. It must start with https:// (or http://localhost)" }
+        };
+        var lang = (localStorage.getItem("hibur.lang") || (navigator.language || "he")).slice(0, 2) === "en" ? "en" : "he";
+        var params = new URLSearchParams(location.search);
+        var saved = localStorage.getItem(KEY);
+        var def = window.__HIBUR_DEFAULT_SERVER__ || "";
+
+        function normalize(v) {
+          v = (v || "").trim().replace(/\/+$/, "");
+          if (v && !/^[a-z]+:\/\//i.test(v)) v = "https://" + v;
+          try {
+            var u = new URL(v);
+            var local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
+            if (u.protocol === "https:" || (u.protocol === "http:" && local)) return u.origin;
+          } catch (e) {}
+          return null;
+        }
+        function render() {
+          var t = T[lang];
+          document.documentElement.lang = lang; document.documentElement.dir = t.dir;
+          document.getElementById("name").textContent = t.name;
+          document.getElementById("label").textContent = t.label;
+          document.getElementById("go").textContent = t.go;
+          document.getElementById("hint").textContent = t.hint;
+          document.getElementById("switch").textContent = t.sw;
+        }
+        function open(origin) {
+          // The web app uses /en for English; Hebrew is the default
+          location.href = origin + (lang === "en" ? "/en" : "/");
+        }
+
+        // Fixed server baked in at build time (production apps): go straight there
+        if (window.__HIBUR_FIXED_SERVER__) { open(window.__HIBUR_FIXED_SERVER__); return; }
+        if (saved && !params.has("change")) { open(saved); return; }
+
+        render();
+        var input = document.getElementById("url");
+        input.value = saved || def;
+        document.getElementById("switch").onclick = function (e) {
+          e.preventDefault(); lang = lang === "he" ? "en" : "he"; localStorage.setItem("hibur.lang", lang); render();
+        };
+        document.getElementById("f").onsubmit = function (e) {
+          e.preventDefault();
+          var origin = normalize(input.value);
+          if (!origin) { document.getElementById("err").textContent = T[lang].bad; return; }
+          localStorage.setItem(KEY, origin);
+          open(origin);
+        };
+      })();
+    </script>
+  </body>
+</html>

@@ -28,7 +28,12 @@ docker compose up -d --build
 echo "Waiting for the app to start..."
 for i in $(seq 1 90); do
   if curl -fs http://localhost:3000/api/health >/dev/null 2>&1; then
-    echo ""; echo "Ready! Open http://localhost:3000"; exit 0
+    echo ""; echo "Ready! Open http://localhost:3000"
+    if [ "$LIVEKIT_NODE_IP" != "127.0.0.1" ]; then
+      echo "From a phone or another computer on the same Wi-Fi: https://$LIVEKIT_NODE_IP:8443"
+      echo "  (first time on that device, install the certificate: http://$LIVEKIT_NODE_IP:8080/hibur-ca.crt)"
+    fi
+    exit 0
   fi
   sleep 2
 done

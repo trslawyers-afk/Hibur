@@ -8,6 +8,7 @@ import { DisconnectReason, type RoomOptions, VideoPresets } from "livekit-client
 import { PreJoin, type JoinChoices } from "./PreJoin";
 import { RoomView } from "./RoomView";
 import { Link } from "@/i18n/navigation";
+import { resolveLivekitUrl } from "@/lib/livekit-url";
 
 export interface JoinInfo {
   token: string;
@@ -73,7 +74,7 @@ export function MeetingClient(props: { meetingId: string; title: string; needsPa
   const { info, choices } = phase;
   return (
     <LiveKitRoom
-      serverUrl={info.serverUrl}
+      serverUrl={resolveLivekitUrl(info.serverUrl, window.location)}
       token={info.token}
       connect
       audio={choices.audio ? (choices.audioDeviceId ? { deviceId: choices.audioDeviceId } : true) : false}

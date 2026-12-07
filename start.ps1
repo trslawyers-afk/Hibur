@@ -49,6 +49,11 @@ for ($i = 0; $i -lt 90; $i++) {
   try {
     Invoke-WebRequest -UseBasicParsing "http://localhost:3000/api/health" -TimeoutSec 2 | Out-Null
     Write-Host "Ready! Opening http://localhost:3000" -ForegroundColor Green
+    if ($nodeIp -ne "127.0.0.1") {
+      Write-Host ""
+      Write-Host "From a phone or another computer on the same Wi-Fi: https://${nodeIp}:8443" -ForegroundColor Cyan
+      Write-Host "  (first time on that device, install the certificate: http://${nodeIp}:8080/hibur-ca.crt)"
+    }
     Start-Process "http://localhost:3000"
     exit 0
   } catch { Start-Sleep -Seconds 2 }

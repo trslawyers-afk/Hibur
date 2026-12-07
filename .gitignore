@@ -10,3 +10,5 @@ apps/web/next-env.d.ts
 *.zip
 __pycache__/
 .pytest_cache/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/

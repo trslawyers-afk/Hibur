@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug (testing) builds only: also trust certificates the user installed on the phone,
+  so the app can open the local development server (https://<computer-ip>:8443) after
+  installing hibur-ca.crt. Release builds do NOT include this.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

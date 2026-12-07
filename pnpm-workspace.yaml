@@ -1,6 +1,7 @@
 packages:
-  - "apps/*"
+  - "apps/web"
   - "config"
+# apps/desktop (Tauri) and apps/mobile (Capacitor) are standalone npm projects, built separately
 onlyBuiltDependencies:
   - "@node-rs/argon2"
   - esbuild
