@@ -10,7 +10,7 @@ const Body = z.object({ password: z.string().min(1).max(200), confirm: z.literal
 
 /** Permanently deletes the signed-in user's account and data. Requires the current password. */
 export async function POST(req: Request) {
-  if (!(await rateLimit("auth", security.authRequestsPerMinute))) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (!(await rateLimit("account-delete", security.authRequestsPerMinute))) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));

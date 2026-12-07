@@ -24,7 +24,10 @@ class Config:
     whisper_model: str = field(default_factory=lambda: _env("WHISPER_MODEL", "ivrit-ai/whisper-large-v3-turbo-ct2"))
     whisper_device: str = field(default_factory=lambda: _env("WHISPER_DEVICE", "cpu"))  # cpu | cuda
     whisper_compute_type: str = field(default_factory=lambda: _env("WHISPER_COMPUTE_TYPE", "int8"))
-    whisper_cpu_threads: int = field(default_factory=lambda: int(_env("WHISPER_CPU_THREADS", "0") or 0))
+    # Default: half of the CPU cores, so live meetings and recordings on the same machine stay smooth
+    whisper_cpu_threads: int = field(
+        default_factory=lambda: int(_env("WHISPER_CPU_THREADS", "0") or 0) or max(1, (os.cpu_count() or 2) // 2)
+    )
     transcription_api_url: str = field(default_factory=lambda: _env("TRANSCRIPTION_API_URL"))
     transcription_api_key: str = field(default_factory=lambda: _env("TRANSCRIPTION_API_KEY"))
     transcription_api_model: str = field(default_factory=lambda: _env("TRANSCRIPTION_API_MODEL", "whisper-1"))

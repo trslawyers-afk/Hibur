@@ -83,7 +83,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      # The GitHub Ubuntu runner already includes the Android SDK (ANDROID_HOME)
       - name: Build debug APK
         working-directory: apps/mobile
         run: |

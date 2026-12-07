@@ -48,10 +48,12 @@
         var T = {
           he: { dir: "rtl", name: "חיבור", label: "כתובת השרת", go: "התחברות", sw: "English",
                 hint: "הכתובת שקיבלתם, למשל https://meet.example.com. לבדיקה בבית מהטלפון: https://<כתובת המחשב>:8443",
-                bad: "כתובת לא תקינה. היא צריכה להתחיל ב-https:// (או http://localhost)" },
+                bad: "כתובת לא תקינה. היא צריכה להתחיל ב-https:// (או http://localhost)",
+                fail: "לא הצלחנו להתחבר לשרת. בדקו את הכתובת ואת חיבור האינטרנט ונסו שוב." },
           en: { dir: "ltr", name: "Hibur", label: "Server address", go: "Connect", sw: "עברית",
                 hint: "The address you were given, e.g. https://meet.example.com. For home testing from a phone: https://<computer-ip>:8443",
-                bad: "Invalid address. It must start with https:// (or http://localhost)" }
+                bad: "Invalid address. It must start with https:// (or http://localhost)",
+                fail: "Could not reach the server. Check the address and your connection, then try again." }
         };
         var lang = (localStorage.getItem("hibur.lang") || (navigator.language || "he")).slice(0, 2) === "en" ? "en" : "he";
         var params = new URLSearchParams(location.search);
@@ -78,15 +80,31 @@
           document.getElementById("switch").textContent = t.sw;
         }
         function open(origin) {
+          sessionStorage.setItem("hibur.opened", "1");
           // The web app uses /en for English; Hebrew is the default
           location.href = origin + (lang === "en" ? "/en" : "/");
         }
 
         // Fixed server baked in at build time (production apps): go straight there
-        if (window.__HIBUR_FIXED_SERVER__) { open(window.__HIBUR_FIXED_SERVER__); return; }
-        if (saved && !params.has("change")) { open(saved); return; }
+        if (window.__HIBUR_FIXED_SERVER__) {
+          if (sessionStorage.getItem("hibur.opened") === "1") {
+            render(); document.getElementById("f").style.display = "none";
+            var retry = document.createElement("button"); retry.textContent = T[lang].go;
+            retry.onclick = function () { open(window.__HIBUR_FIXED_SERVER__); };
+            document.querySelector("main").appendChild(retry);
+            var msg = document.createElement("p"); msg.className = "err"; msg.textContent = T[lang].fail;
+            document.querySelector("main").appendChild(msg);
+            return;
+          }
+          open(window.__HIBUR_FIXED_SERVER__); return;
+        }
+        // Back on this page in the same session (the server failed to load, or the user chose
+        // "change server"): show the form instead of redirecting again.
+        var cameBack = sessionStorage.getItem("hibur.opened") === "1";
+        if (saved && !params.has("change") && !cameBack) { open(saved); return; }
 
         render();
+        if (cameBack && !params.has("change")) document.getElementById("err").textContent = T[lang].fail;
         var input = document.getElementById("url");
         input.value = saved || def;
         document.getElementById("switch").onclick = function (e) {

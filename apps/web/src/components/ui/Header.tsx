@@ -4,6 +4,7 @@ import { Link } from "@/i18n/navigation";
 import { getCurrentUser } from "@/server/session";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { LogoutButton } from "./LogoutButton";
+import { AppServerSwitch } from "./AppServerSwitch";
 import { getLocale } from "next-intl/server";
 
 export async function Header() {
@@ -42,6 +43,7 @@ export async function Header() {
               </Link>
             </>
           )}
+          <AppServerSwitch label={t("changeServer")} />
           <LanguageSwitcher />
         </nav>
       </div>

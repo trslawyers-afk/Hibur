@@ -21,6 +21,8 @@ const config: CapacitorConfig = {
         // Testing builds may open any server the user types in the launcher.
         // (Production builds set HIBUR_SERVER_URL instead and never use this.)
         allowNavigation: ["*"],
+        // If the server cannot be reached, show the launcher again (instead of a dead error page)
+        errorPath: "index.html",
       },
   android: {
     // Lets debug builds trust a locally installed development certificate

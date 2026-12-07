@@ -102,6 +102,8 @@ services:
   ollama:
     image: ollama/ollama:latest
     restart: unless-stopped
+    # Low CPU priority: live meetings and recordings come first
+    cpu_shares: 256
     volumes:
       - ollama:/root/.ollama
     environment:
@@ -113,6 +115,8 @@ services:
     build:
       context: services/ai-worker
     restart: unless-stopped
+    # Low CPU priority: live meetings and recordings come first
+    cpu_shares: 256
     environment:
       DATABASE_URL: postgres://hibur:${POSTGRES_PASSWORD:-hibur}@postgres:5432/hibur
       S3_ENDPOINT: http://storage:9000
