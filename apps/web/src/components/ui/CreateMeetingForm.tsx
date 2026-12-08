@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { splitEmails } from "@/lib/emails";
+import { cleanEmails, splitEmails } from "@/lib/emails";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
+import { sendInvites } from "./sendInvites";
 
 export function CreateMeetingForm({ defaultTitle }: { defaultTitle: string }) {
   const t = useTranslations("dashboard");
@@ -12,6 +13,7 @@ export function CreateMeetingForm({ defaultTitle }: { defaultTitle: string }) {
   const [schedule, setSchedule] = useState(false);
   const [recurrence, setRecurrence] = useState("none");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   return (
     <form
@@ -25,7 +27,14 @@ export function CreateMeetingForm({ defaultTitle }: { defaultTitle: string }) {
           // Interpreted in the browser's local time zone
           scheduledAt = new Date(`${f.get("date")}T${f.get("time")}`).toISOString();
         }
+        const participants = cleanEmails(splitEmails(String(f.get("participants") ?? "")), 50);
+        if (participants === null) {
+          setError(t("participantsInvalid"));
+          return;
+        }
+        const cohostEmails = splitEmails(String(f.get("cohosts") ?? ""));
         setBusy(true);
+        setNotice(null);
         const res = await fetch("/api/meetings", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -39,11 +48,21 @@ export function CreateMeetingForm({ defaultTitle }: { defaultTitle: string }) {
             recurrence: schedule ? recurrence : "none",
             recurrenceCount: schedule && recurrence !== "none" ? Number(f.get("count") || 10) : null,
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            cohostEmails: splitEmails(String(f.get("cohosts") ?? "")),
+            cohostEmails,
           }),
         });
-        setBusy(false);
         setError(res.ok ? null : res.status === 400 ? t("cohostsInvalid") : t("createFailed"));
+        if (res.ok) {
+          // Invite the participants (and the co-hosts) by email
+          const { id } = (await res.json()) as { id: string };
+          const to = [...new Set([...participants, ...cohostEmails.map((e) => e.toLowerCase())])];
+          if (to.length) {
+            const r = await sendInvites(id, to, t);
+            if (r.ok) setNotice(r.message);
+            else setError(r.message);
+          }
+        }
+        setBusy(false);
         if (res.ok) {
           form.reset();
           setSchedule(false);
@@ -63,10 +82,20 @@ export function CreateMeetingForm({ defaultTitle }: { defaultTitle: string }) {
         </label>
       </div>
       <label className="flex flex-col gap-1 text-sm">
+        {t("participantsOptional")}
+        <input className="input" name="participants" placeholder={t("cohostsPlaceholder")} dir="ltr" data-testid="opt-participants" />
+        <span className="text-xs text-slate-500">{t("participantsHint")}</span>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
         {t("cohostsOptional")}
         <input className="input" name="cohosts" placeholder={t("cohostsPlaceholder")} dir="ltr" data-testid="opt-cohosts" />
         <span className="text-xs text-slate-500">{t("cohostsHint")}</span>
       </label>
+      {notice && (
+        <p className="text-sm text-emerald-700" data-testid="create-invite-status">
+          {notice}
+        </p>
+      )}
       {error && (
         <p className="text-sm text-red-700" role="alert">
           {error}

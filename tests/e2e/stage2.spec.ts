@@ -157,6 +157,28 @@ test("scheduling: recurring meeting, calendar file and email invitations", async
   expect(mail.messages[0].Attachments).toBe(1);
 });
 
+test("participants typed when creating a meeting get an email invitation", async ({ page }) => {
+  await registerHost(page, "מזמינה");
+  const stamp = Date.now();
+  const guest = `guest-${stamp}@example.com`;
+  const cohost = `cohost-${stamp}@example.com`;
+  await page.getByTestId("opt-participants").fill(`${guest}, ${guest.toUpperCase()}`);
+  await page.getByTestId("opt-cohosts").fill(cohost);
+  await createMeeting(page, { title: "פגישת צוות" });
+  await expect(page.getByTestId("create-invite-status")).toContainText("2");
+
+  for (const to of [guest, cohost]) {
+    await expect
+      .poll(async () => (await (await page.request.get(`http://localhost:8025/api/v1/search?query=to:${encodeURIComponent(to)}`)).json()).messages.length)
+      .toBe(1);
+  }
+
+  // A wrong address is caught before the meeting is created
+  await page.getByTestId("opt-participants").fill("not-an-email");
+  await page.getByTestId("create-meeting").click();
+  await expect(page.getByRole("alert")).toBeVisible();
+});
+
 test("billing: upgrade and cancel (test mode)", async ({ page }) => {
   await registerHost(page);
   await upgradeToPro(page);

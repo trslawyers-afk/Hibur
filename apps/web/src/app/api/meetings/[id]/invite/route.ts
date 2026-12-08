@@ -20,6 +20,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
 
+  // Without a mail setup (GMAIL_ADDRESS / SMTP) messages would only be written to the server log
+  if (email().id === "console" && process.env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "email_not_configured" }, { status: 503 });
+  }
+
   const { meeting } = found;
   const link = meetingLink(meeting);
   const ics = meetingIcs(meeting, user);
@@ -43,18 +48,25 @@ ${when ? `<p>מועד: ${escapeHtml(when)}</p>` : ""}
 <p style="color:#666">${link}</p></div>`;
 
   let sent = 0;
-  for (const to of parsed.data.emails) {
-    await email().send({
-      to,
-      subject: `הזמנה: ${meeting.title}`,
-      text,
-      html,
-      attachments: [{ filename: "invite.ics", content: ics, contentType: "text/calendar; method=REQUEST; charset=utf-8" }],
-    });
-    sent++;
+  const failed: string[] = [];
+  for (const to of [...new Set(parsed.data.emails)]) {
+    try {
+      await email().send({
+        to,
+        subject: `הזמנה: ${meeting.title}`,
+        text,
+        html,
+        attachments: [{ filename: "invite.ics", content: ics, contentType: "text/calendar; method=REQUEST; charset=utf-8" }],
+      });
+      sent++;
+    } catch (e) {
+      console.error("invite email failed", e);
+      failed.push(to);
+    }
   }
+  if (sent === 0) return NextResponse.json({ error: "send_failed", failed }, { status: 502 });
   await audit("meeting.invite", { userId: user.id, meetingId: id, details: { count: sent } });
-  return NextResponse.json({ sent });
+  return NextResponse.json({ sent, failed });
 }
 
 function escapeHtml(s: string) {

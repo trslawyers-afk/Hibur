@@ -11,6 +11,11 @@ export function splitEmails(text: string): string[] {
 
 /** Lower case, valid, unique, at most MAX_COHOST_EMAILS; null if any address is not valid */
 export function cleanCohostEmails(list: string[]): string[] | null {
+  return cleanEmails(list, MAX_COHOST_EMAILS);
+}
+
+/** Lower case, valid, unique, at most `max`; null if any address is not valid or there are too many */
+export function cleanEmails(list: string[], max: number): string[] | null {
   const out: string[] = [];
   for (const raw of list) {
     const e = raw.trim().toLowerCase();
@@ -18,5 +23,5 @@ export function cleanCohostEmails(list: string[]): string[] | null {
     if (e.length > 254 || !EMAIL.test(e)) return null;
     if (!out.includes(e)) out.push(e);
   }
-  return out.length > MAX_COHOST_EMAILS ? null : out;
+  return out.length > max ? null : out;
 }

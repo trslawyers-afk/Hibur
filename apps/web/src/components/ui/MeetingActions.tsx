@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { CopyLinkButton } from "./CopyLinkButton";
+import { sendInvites } from "./sendInvites";
 import { splitEmails } from "@/lib/emails";
 
 export function MeetingActions({ meetingId, cohostEmails }: { meetingId: string; cohostEmails: string[] }) {
@@ -49,14 +50,10 @@ export function MeetingActions({ meetingId, cohostEmails }: { meetingId: string;
               .split(/[\s,;]+/)
               .map((s) => s.trim())
               .filter(Boolean);
-            const res = await fetch(`/api/meetings/${meetingId}/invite`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ emails: list }),
-            });
-            const data = await res.json().catch(() => ({}));
-            setStatus(res.ok ? t("invitesSent", { count: data.sent }) : t("invitesFailed"));
-            if (res.ok) setEmails("");
+            if (!list.length) return;
+            const r = await sendInvites(meetingId, list, t);
+            setStatus(r.message);
+            if (r.ok) setEmails("");
           }}
         >
           <input

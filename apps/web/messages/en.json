@@ -103,7 +103,12 @@
     "e2ee": "End-to-end encryption",
     "e2eeHint": "Video and sound are encrypted between participants only. Recordings are saved on the host's computer.",
     "booking": "Client booking",
-    "bookedTitle": "Booked by clients"
+    "bookedTitle": "Booked by clients",
+    "participantsOptional": "Participants – get an email invitation (optional)",
+    "participantsHint": "Email addresses separated by commas. Each gets an email with the meeting link and a calendar file. Co-hosts are invited too.",
+    "participantsInvalid": "One of the participant addresses is not valid (or there are more than 50)",
+    "emailNotConfigured": "Email sending is not set up on this site yet, so no invitations were sent. Copy the link and send it yourself, or set up Gmail (see the guide: \"email invitations\").",
+    "invitesSomeFailed": "Not sent to: {list}"
   },
   "prejoin": {
     "title": "Ready to join?",
