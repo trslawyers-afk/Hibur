@@ -10,8 +10,12 @@ const schema = z.object({
   LIVEKIT_API_URL: z.string().default("http://localhost:7880"),
   /** URL the browser uses to connect to LiveKit (ws:// locally, wss:// in production) */
   NEXT_PUBLIC_LIVEKIT_URL: z.string().default("ws://localhost:7880"),
-  LIVEKIT_API_KEY: z.string().min(1),
-  LIVEKIT_API_SECRET: z.string().min(32),
+  // Empty = video server not configured yet: the site works, joining a meeting says so
+  LIVEKIT_API_KEY: z.string().default(""),
+  LIVEKIT_API_SECRET: z
+    .string()
+    .default("")
+    .refine((s) => s === "" || s.length >= 32, "LIVEKIT_API_SECRET must be at least 32 characters"),
   /** Set to "true" when served over HTTPS so cookies get the Secure flag */
   COOKIE_SECURE: z.enum(["true", "false"]).default("false"),
   /** Public base URL of the app (used in emails and calendar invites) */

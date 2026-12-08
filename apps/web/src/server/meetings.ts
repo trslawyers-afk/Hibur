@@ -5,7 +5,7 @@ import type { Meeting, User } from "@/server/db/schema";
 import { generateMeetingId } from "@/lib/ids";
 import { computeEndsAt, decideJoin, limitsForPlan } from "@/lib/limits";
 import { hashPassword, verifyPassword } from "@/server/password";
-import { createJoinToken, roomService, type Role } from "@/server/livekit";
+import { createJoinToken, livekitConfigured, roomService, type Role } from "@/server/livekit";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { env } from "@/server/env";
 
@@ -121,6 +121,7 @@ export async function joinMeeting(opts: {
 /** Creates/joins the LiveKit session, enforces plan limits and issues a token. */
 async function admit(opts: { meeting: Meeting; owner: User; displayName: string; role: Role; userId?: string }): Promise<JoinResult> {
   const { meeting, owner } = opts;
+  if (!livekitConfigured()) return { ok: false, error: "livekit_unavailable" };
   const limits = limitsForPlan(owner.plan);
   const rs = roomService();
   // Serverless hosting has no background timer: close timed-out meetings whenever someone joins

@@ -9,6 +9,11 @@ export interface ParticipantMeta {
   userId?: string;
 }
 
+/** False until the video server's key and secret are set (hosted setup in progress) */
+export function livekitConfigured(): boolean {
+  return env.LIVEKIT_API_KEY !== "" && env.LIVEKIT_API_SECRET.length >= 32;
+}
+
 let client: RoomServiceClient | null = null;
 export function roomService(): RoomServiceClient {
   client ??= new RoomServiceClient(env.LIVEKIT_API_URL, env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET);
@@ -98,7 +103,8 @@ export interface AuthedParticipant {
 export async function authParticipant(req: Request, room: string): Promise<AuthedParticipant | null> {
   const header = req.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : null;
-  if (!token) return null;
+  // Never verify against an empty secret (video server not configured yet)
+  if (!token || !livekitConfigured()) return null;
   try {
     const claims = await new TokenVerifier(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET).verify(token);
     if (claims.video?.room !== room || !claims.sub) return null;
