@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { splitEmails } from "@/lib/emails";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 
@@ -10,6 +11,7 @@ export function CreateMeetingForm({ defaultTitle }: { defaultTitle: string }) {
   const [busy, setBusy] = useState(false);
   const [schedule, setSchedule] = useState(false);
   const [recurrence, setRecurrence] = useState("none");
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <form
@@ -36,9 +38,11 @@ export function CreateMeetingForm({ defaultTitle }: { defaultTitle: string }) {
             recurrence: schedule ? recurrence : "none",
             recurrenceCount: schedule && recurrence !== "none" ? Number(f.get("count") || 10) : null,
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            cohostEmails: splitEmails(String(f.get("cohosts") ?? "")),
           }),
         });
         setBusy(false);
+        setError(res.ok ? null : res.status === 400 ? t("cohostsInvalid") : t("createFailed"));
         if (res.ok) {
           form.reset();
           setSchedule(false);
@@ -57,6 +61,16 @@ export function CreateMeetingForm({ defaultTitle }: { defaultTitle: string }) {
           <input className="input" name="password" type="text" maxLength={100} autoComplete="off" dir="ltr" />
         </label>
       </div>
+      <label className="flex flex-col gap-1 text-sm">
+        {t("cohostsOptional")}
+        <input className="input" name="cohosts" placeholder={t("cohostsPlaceholder")} dir="ltr" data-testid="opt-cohosts" />
+        <span className="text-xs text-slate-500">{t("cohostsHint")}</span>
+      </label>
+      {error && (
+        <p className="text-sm text-red-700" role="alert">
+          {error}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
         <label className="flex items-center gap-2">
           <input type="checkbox" name="waitingRoom" data-testid="opt-waiting-room" />

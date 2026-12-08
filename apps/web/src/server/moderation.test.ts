@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/server/db", () => ({ db: {}, schema: {} }));
 vi.mock("@/server/livekit", () => ({}));
 vi.mock("@/server/audit", () => ({ audit: async () => {} }));
+vi.mock("@/server/notes", () => ({}));
 
 const { canModerate } = await import("./moderation");
 

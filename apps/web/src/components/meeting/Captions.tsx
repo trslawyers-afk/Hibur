@@ -47,12 +47,14 @@ const SHOW_FOR_MS = 7_000;
  * Live captions. When the host turns them on, every participant's own browser turns their speech
  * into text (only while their microphone is on) and shares the text with the others.
  */
-export function useCaptions(enabled: boolean, locale: string) {
+export function useCaptions(enabled: boolean, locale: string, onFinal?: (text: string) => void) {
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
   const send = useSend(TOPIC.caption);
   const [lines, setLines] = useState<Record<string, CaptionLine>>({});
   const [problem, setProblem] = useState<"unsupported" | "blocked" | null>(null);
   const lastInterim = useRef(0);
+  const finalCb = useRef(onFinal);
+  finalCb.current = onFinal;
 
   function show(identity: string, name: string, text: string) {
     setLines((l) => ({ ...l, [identity]: { identity, name, text: text.slice(-MAX_CAPTION), at: Date.now() } }));
@@ -106,6 +108,7 @@ export function useCaptions(enabled: boolean, locale: string) {
         lastInterim.current = Date.now();
         void send({ x: text.slice(-MAX_CAPTION) }, { lossy: !final });
       }
+      if (final) finalCb.current?.(text);
     };
     rec.onerror = (e) => {
       if (e.error === "not-allowed" || e.error === "service-not-allowed") {

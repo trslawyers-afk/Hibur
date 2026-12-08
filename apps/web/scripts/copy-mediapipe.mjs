@@ -13,3 +13,11 @@ const dest = path.join(process.cwd(), "public", "mediapipe");
 mkdirSync(dest, { recursive: true });
 for (const f of readdirSync(src)) copyFileSync(path.join(src, f), path.join(dest, f));
 console.log(`copied MediaPipe wasm -> ${dest}`);
+
+// Noise suppression (RNNoise): the audio worklet and its WebAssembly, also served from our own site
+const noiseDir = path.join(path.dirname(require.resolve("@sapphi-red/web-noise-suppressor")));
+const noiseDest = path.join(process.cwd(), "public", "noise");
+mkdirSync(noiseDest, { recursive: true });
+copyFileSync(path.join(noiseDir, "rnnoise", "workletProcessor.js"), path.join(noiseDest, "rnnoise-worklet.js"));
+for (const f of ["rnnoise.wasm", "rnnoise_simd.wasm"]) copyFileSync(path.join(noiseDir, f), path.join(noiseDest, f));
+console.log(`copied RNNoise -> ${noiseDest}`);

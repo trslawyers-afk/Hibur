@@ -2,21 +2,25 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { X } from "lucide-react";
+import { Download, Paperclip, X } from "lucide-react";
 import type { Participant } from "livekit-client";
-import type { ChatMessage } from "./chat";
+import { formatBytes, type ChatMessage } from "./chat";
 
 export function ChatPanel(props: {
   messages: ChatMessage[];
   participants: Participant[];
   localIdentity: string;
   onSend: (text: string, toIdentity: string | null) => Promise<void>;
+  onSendFile: (file: File, toIdentity: string | null) => Promise<void>;
+  /** Upload progress 0–100 while a file is being sent */
+  sendingFile: number | null;
   onClose: () => void;
 }) {
   const t = useTranslations("chat");
   const [text, setText] = useState("");
   const [to, setTo] = useState<string>("");
   const listRef = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const others = props.participants.filter((p) => p.identity !== props.localIdentity);
 
   useEffect(() => {
@@ -55,7 +59,26 @@ export function ChatPanel(props: {
               }`}
               data-testid="chat-message"
             >
-              {m.text}
+              {m.file ? (
+                <div className="space-y-1" data-testid="chat-file">
+                  {m.file.image && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={m.file.url} alt="" className="max-h-48 rounded-lg bg-white object-contain" />
+                  )}
+                  <a
+                    href={m.file.url}
+                    download={m.file.name}
+                    className="flex items-center gap-2 underline"
+                    data-testid="chat-file-link"
+                  >
+                    <Download size={14} className="shrink-0" />
+                    <span className="truncate">{m.file.name}</span>
+                    <span className="shrink-0 text-xs opacity-75">{formatBytes(m.file.size)}</span>
+                  </a>
+                </div>
+              ) : (
+                m.text
+              )}
             </div>
           </div>
         ))}
@@ -81,7 +104,34 @@ export function ChatPanel(props: {
             ))}
           </select>
         </label>
+        {props.sendingFile !== null && (
+          <p className="text-xs text-slate-500" data-testid="file-sending">
+            {t("sendingFile", { progress: props.sendingFile })}
+          </p>
+        )}
         <div className="flex gap-2">
+          <button
+            type="button"
+            className="shrink-0 rounded-lg border px-2 hover:bg-slate-100 disabled:opacity-50"
+            onClick={() => fileInput.current?.click()}
+            disabled={props.sendingFile !== null}
+            aria-label={t("attach")}
+            title={t("attach")}
+            data-testid="chat-attach"
+          >
+            <Paperclip size={18} />
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            className="hidden"
+            data-testid="chat-file-input"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void props.onSendFile(f, to || null);
+            }}
+          />
           <input
             className="input"
             value={text}

@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Mic, MicOff, Video, VideoOff, X } from "lucide-react";
+import { Mic, MicOff, Pencil, Video, VideoOff, X } from "lucide-react";
 import type { Participant } from "livekit-client";
 import { parseMeta } from "./chat";
 
@@ -15,6 +16,8 @@ export function ParticipantsPanel(props: {
   /** Identities with a raised hand, oldest first */
   hands: string[];
   onLowerHand: (identity: string) => void;
+  /** Change a display name; identity is omitted for my own name */
+  onRename: (name: string, identity?: string) => Promise<boolean>;
   api: Api;
   onClose: () => void;
   onError: (msg: string) => void;
@@ -23,6 +26,8 @@ export function ParticipantsPanel(props: {
   const th = useTranslations("host");
   const tc = useTranslations("chat");
   const isMod = props.myRole === "host" || props.myRole === "cohost";
+  const [editing, setEditing] = useState<string | null>(null);
+  const [newName, setNewName] = useState("");
 
   async function act(body: unknown) {
     const r = await props.api("moderate", body);
@@ -72,8 +77,52 @@ export function ParticipantsPanel(props: {
                       ✋
                     </span>
                   )}
-                  <span className="truncate font-medium">{p.name || p.identity}</span>{" "}
-                  {isMe && <span className="text-slate-500">{t("you")}</span>}
+                  {editing === p.identity ? (
+                    <form
+                      className="mt-1 flex gap-1"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const n = newName.trim();
+                        if (!n) return;
+                        if (await props.onRename(n, isMe ? undefined : p.identity)) setEditing(null);
+                      }}
+                    >
+                      <input
+                        className="input py-1"
+                        value={newName}
+                        onChange={(e) => setNewName(e.target.value)}
+                        maxLength={60}
+                        autoFocus
+                        aria-label={t("newName")}
+                        data-testid="rename-input"
+                      />
+                      <button className="btn-primary px-2 py-1 text-xs" type="submit" data-testid="rename-save">
+                        {t("save")}
+                      </button>
+                      <button className="btn-secondary px-2 py-1 text-xs" type="button" onClick={() => setEditing(null)}>
+                        {t("cancel")}
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <span className="truncate font-medium">{p.name || p.identity}</span>{" "}
+                      {isMe && <span className="text-slate-500">{t("you")}</span>}
+                      {(isMe || (isMod && role !== "host")) && (
+                        <button
+                          className="ms-1 inline-flex rounded p-0.5 align-middle text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                          onClick={() => {
+                            setNewName(p.name || "");
+                            setEditing(p.identity);
+                          }}
+                          aria-label={t("rename")}
+                          title={t("rename")}
+                          data-testid={isMe ? "rename-me" : "rename-other"}
+                        >
+                          <Pencil size={12} />
+                        </button>
+                      )}
+                    </>
+                  )}
                   {role !== "participant" && (
                     <span className="ms-2 rounded bg-brand/10 px-1.5 py-0.5 text-xs text-brand" data-testid="role-badge">
                       {t(role)}

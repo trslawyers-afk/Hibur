@@ -40,6 +40,8 @@ export const meetings = pgTable(
     startedAt: timestamp("started_at", { withTimezone: true }),
     /** Hard end of the current session (plan duration limit); null = unlimited */
     endsAt: timestamp("ends_at", { withTimezone: true }),
+    /** Emails (lower case) of signed-in users who become co-hosts as soon as they join */
+    cohostEmails: jsonb("cohost_emails").$type<string[]>().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("meetings_owner_idx").on(t.ownerId), index("meetings_ends_at_idx").on(t.endsAt)],
@@ -230,6 +232,43 @@ export const transcripts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("transcripts_recording_idx").on(t.recordingId), index("transcripts_owner_idx").on(t.ownerId)],
+);
+
+/** One spoken line from live captions: time (ms since epoch), speaker name, text */
+export interface NoteLine {
+  t: number;
+  n: string;
+  x: string;
+}
+
+/**
+ * Meeting notes made from live captions (no recording needed): the host turns on
+ * "save transcript", every participant's browser sends its own final caption lines,
+ * and at the end a summary is written and sent to the meeting owner.
+ */
+export const meetingNotes = pgTable(
+  "meeting_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    meetingId: text("meeting_id")
+      .notNull()
+      .references(() => meetings.id, { onDelete: "cascade" }),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    language: text("language").notNull().default("he"),
+    lines: jsonb("lines").$type<NoteLine[]>().notNull().default([]),
+    /** collecting | summarizing | ready | failed */
+    status: text("status").notNull().default("collecting"),
+    summary: jsonb("summary").$type<MeetingSummary | null>(),
+    summaryModel: text("summary_model"),
+    error: text("error"),
+    lastLineAt: timestamp("last_line_at", { withTimezone: true }),
+    emailedAt: timestamp("emailed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("meeting_notes_owner_idx").on(t.ownerId, t.createdAt), index("meeting_notes_status_idx").on(t.status)],
 );
 
 export type User = typeof users.$inferSelect;

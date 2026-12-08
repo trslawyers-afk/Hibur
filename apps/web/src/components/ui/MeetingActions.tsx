@@ -4,13 +4,16 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { CopyLinkButton } from "./CopyLinkButton";
+import { splitEmails } from "@/lib/emails";
 
-export function MeetingActions({ meetingId }: { meetingId: string }) {
+export function MeetingActions({ meetingId, cohostEmails }: { meetingId: string; cohostEmails: string[] }) {
   const t = useTranslations("dashboard");
   const router = useRouter();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [emails, setEmails] = useState("");
   const [status, setStatus] = useState<string | null>(null);
+  const [cohostsOpen, setCohostsOpen] = useState(false);
+  const [cohosts, setCohosts] = useState(cohostEmails.join(", "));
 
   return (
     <div className="flex flex-col items-end gap-2">
@@ -21,6 +24,10 @@ export function MeetingActions({ meetingId }: { meetingId: string }) {
         </a>
         <button className="btn-secondary" onClick={() => setInviteOpen((o) => !o)} data-testid="invite-open">
           {t("invite")}
+        </button>
+        <button className="btn-secondary" onClick={() => setCohostsOpen((o) => !o)} data-testid="cohosts-open">
+          {t("cohosts")}
+          {cohostEmails.length > 0 && ` (${cohostEmails.length})`}
         </button>
         <button
           className="btn-secondary text-red-700"
@@ -63,6 +70,39 @@ export function MeetingActions({ meetingId }: { meetingId: string }) {
           <button className="btn-primary" data-testid="invite-send">
             {t("send")}
           </button>
+        </form>
+      )}
+      {cohostsOpen && (
+        <form
+          className="flex w-full max-w-md flex-col gap-1"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const res = await fetch(`/api/meetings/${meetingId}`, {
+              method: "PATCH",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ cohostEmails: splitEmails(cohosts) }),
+            });
+            setStatus(res.ok ? t("cohostsSaved") : t("cohostsInvalid"));
+            if (res.ok) {
+              setCohostsOpen(false);
+              router.refresh();
+            }
+          }}
+        >
+          <span className="text-xs text-slate-600">{t("cohostsHint")}</span>
+          <div className="flex gap-2">
+            <input
+              className="input"
+              value={cohosts}
+              onChange={(e) => setCohosts(e.target.value)}
+              placeholder={t("cohostsPlaceholder")}
+              dir="ltr"
+              data-testid="cohosts-emails"
+            />
+            <button className="btn-primary" data-testid="cohosts-save">
+              {t("save")}
+            </button>
+          </div>
         </form>
       )}
       {status && <p className="text-xs text-slate-600" data-testid="invite-status">{status}</p>}

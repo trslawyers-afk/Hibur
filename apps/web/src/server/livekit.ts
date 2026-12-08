@@ -1,6 +1,7 @@
 import { AccessToken, EgressClient, RoomServiceClient, TokenVerifier, type VideoGrant } from "livekit-server-sdk";
 import { env } from "@/server/env";
 import { mainRoomOf, type BreakoutState } from "@/lib/breakout";
+import type { TimerState } from "@/lib/timer";
 
 export type Role = "host" | "cohost" | "participant";
 
@@ -65,6 +66,10 @@ export interface RoomMeta {
   waitingRoom?: boolean;
   /** Live captions are on for everyone */
   captions?: boolean;
+  /** Captions are being saved into these meeting notes (main room only) */
+  notesId?: string | null;
+  /** Countdown / stopwatch that everyone in this room sees */
+  timer?: TimerState | null;
   /** Breakout rooms (main room only) */
   breakout?: BreakoutState;
   /** Set on a breakout room: the meeting it belongs to, and whether it is closing */

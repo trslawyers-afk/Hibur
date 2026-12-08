@@ -38,6 +38,12 @@ const schema = z.object({
   SMTP_URL: z.string().default("smtp://localhost:1025"),
   EMAIL_FROM: z.string().default("Hibur <no-reply@hibur.local>"),
 
+  // ---- Summaries of meeting notes (from live captions). Any OpenAI-compatible chat API:
+  // Docker: the local Ollama (free). Hosted: e.g. a free Google Gemini key. Unset = notes without a summary.
+  SUMMARY_API_URL: z.string().default(""),
+  SUMMARY_API_KEY: z.string().default(""),
+  SUMMARY_MODEL: z.string().default(""),
+
   // ---- Payments. Default: mock (test mode only, no real money)
   PAYMENT_PROVIDER: z.enum(["mock"]).default("mock"),
 });

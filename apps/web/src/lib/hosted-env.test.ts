@@ -37,3 +37,16 @@ describe("hostedDefaults", () => {
     expect(out.AUTH_SECRET).toBe("k".repeat(40));
   });
 });
+
+describe("hosted summaries", () => {
+  it("turns a Gemini key into summary settings", () => {
+    const out = hostedDefaults({ GEMINI_API_KEY: " abc " });
+    expect(out.SUMMARY_API_URL).toBe("https://generativelanguage.googleapis.com/v1beta/openai");
+    expect(out.SUMMARY_API_KEY).toBe("abc");
+    expect(out.SUMMARY_MODEL).toBe("gemini-3.8-flash");
+  });
+  it("keeps explicit settings", () => {
+    const out = hostedDefaults({ GEMINI_API_KEY: "abc", SUMMARY_API_URL: "http://x/v1" });
+    expect(out.SUMMARY_API_URL).toBe("http://x/v1");
+  });
+});

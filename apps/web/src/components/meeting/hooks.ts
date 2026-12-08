@@ -12,6 +12,10 @@ export interface RoomMetaClient {
   recordingId?: string | null;
   waitingRoom?: boolean;
   captions?: boolean;
+  /** Captions are being saved as meeting notes */
+  notesId?: string | null;
+  /** Raw timer from the server; read it with parseTimer */
+  timer?: unknown;
   breakout?: BreakoutState;
   /** Set when this is a breakout room */
   breakoutOf?: string;

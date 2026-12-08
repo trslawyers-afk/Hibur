@@ -12,6 +12,8 @@ export const TOPIC = {
   whiteboardSync: "hibur.wb.sync",
   poll: "hibur.poll",
   caption: "hibur.caption",
+  qa: "hibur.qa",
+  qaSync: "hibur.qa.sync",
 } as const;
 type Topic = (typeof TOPIC)[keyof typeof TOPIC];
 

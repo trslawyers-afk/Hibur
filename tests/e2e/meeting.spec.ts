@@ -53,10 +53,12 @@ test("host and guests meet: video tiles, general + private chat, screen share, l
   await guest2.getByTestId("toggle-layout").click();
   await expect(guest2.getByTestId("speaker-layout")).toBeVisible();
 
-  // Screen share by guest1 → others see the speaker layout with an extra tile
+  // Screen share by guest1 → others see the speaker layout: the shared screen, with guest1's camera
+  // floating over it (presenter view) and the other cameras beside it
   await guest1.getByTestId("toggle-screen").click();
   await expect(page.getByTestId("speaker-layout")).toBeVisible();
-  await expectTiles(page, 4);
+  await expect(page.getByTestId("presenter-bubble")).toBeVisible();
+  await expectTiles(page, 3);
 
   // Leave
   await guest2.getByTestId("leave").click();

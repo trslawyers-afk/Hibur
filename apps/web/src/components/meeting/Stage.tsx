@@ -10,6 +10,8 @@ import {
   useEnsureTrackRef,
   useParticipantAttributes,
   useSpeakingParticipants,
+  VideoTrack,
+  isTrackReference,
   type TrackReferenceOrPlaceholder,
 } from "@livekit/components-react";
 
@@ -69,7 +71,12 @@ export function Stage({
     );
   }
 
-  const others = [...screenTracks.slice(1), ...cameraTracks].filter((t) => t !== focus);
+  // Presenter view: while someone shares their screen, their camera floats over the shared screen
+  const presenterCam =
+    focus.source === "screen_share"
+      ? cameraTracks.find((t) => t.participant.identity === focus.participant.identity && isTrackReference(t) && !t.publication.isMuted)
+      : undefined;
+  const others = [...screenTracks.slice(1), ...cameraTracks].filter((t) => t !== focus && t !== presenterCam);
   return (
     <FocusLayoutContainer className="h-full" data-testid="speaker-layout">
       {others.length > 0 && (
@@ -77,7 +84,27 @@ export function Stage({
           <Tile />
         </CarouselLayout>
       )}
-      <FocusLayout trackRef={focus} />
+      <div className="relative h-full min-h-0 min-w-0">
+        <FocusLayout trackRef={focus} className="h-full" />
+        {presenterCam && isTrackReference(presenterCam) && <PresenterBubble trackRef={presenterCam} />}
+      </div>
     </FocusLayoutContainer>
+  );
+}
+
+/** The presenter's face in a small circle; click to make it smaller or bigger */
+function PresenterBubble({ trackRef }: { trackRef: Parameters<typeof VideoTrack>[0]["trackRef"] }) {
+  const [small, setSmall] = useState(false);
+  const size = small ? "h-16 w-16" : "h-28 w-28 sm:h-36 sm:w-36";
+  return (
+    <button
+      type="button"
+      onClick={() => setSmall((v) => !v)}
+      className={`absolute bottom-3 end-3 z-10 overflow-hidden rounded-full border-2 border-white/80 bg-black shadow-xl transition-all ${size}`}
+      title={trackRef?.participant.name || ""}
+      data-testid="presenter-bubble"
+    >
+      <VideoTrack trackRef={trackRef} className="h-full w-full object-cover" />
+    </button>
   );
 }

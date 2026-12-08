@@ -172,6 +172,10 @@ services:
       EMAIL_FROM: ${EMAIL_FROM:-Hibur <no-reply@hibur.local>}
       PAYMENT_PROVIDER: mock
       OWNER_EMAILS: ${OWNER_EMAILS:-}
+      # Summaries of meeting notes (live captions) with the local Ollama; empty SUMMARY_API_URL = no summary
+      SUMMARY_API_URL: ${SUMMARY_API_URL-http://ollama:11434/v1}
+      SUMMARY_API_KEY: ${SUMMARY_API_KEY:-}
+      SUMMARY_MODEL: ${SUMMARY_MODEL:-${OLLAMA_MODEL:-gemma3:4b}}
     ports:
       - "3000:3000"
     depends_on:

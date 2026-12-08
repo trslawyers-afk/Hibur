@@ -29,6 +29,15 @@ export async function registerNode() {
     .then(() => console.log("✓ storage ready"))
     .catch((e) => console.warn("storage not ready (recording will fail until it is):", e?.message ?? e));
 
+  // Meeting notes: summarize and email notes of meetings that went quiet
+  const { finalizeStaleNotes, applyNotesRetention } = await import("@/server/notes");
+  setInterval(() => {
+    finalizeStaleNotes().catch((e) => console.error("notes finalize failed", e));
+  }, 120_000);
+  setInterval(() => {
+    applyNotesRetention().catch((e) => console.error("notes retention failed", e));
+  }, 6 * 3600_000);
+
   // 3) Periodically close meetings that reached their plan time limit.
   const { reapExpiredMeetings } = await import("@/server/meetings");
   setInterval(() => {

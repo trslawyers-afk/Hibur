@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/server/session";
 import { getOwnTranscript, latestJobs } from "@/server/transcripts";
 import { limitsForPlan } from "@/lib/limits";
 import { clock } from "@/lib/transcript-format";
+import { SummarySection } from "@/components/ui/SummarySection";
 import { AutoRefresh, DeleteTranscriptButton, TranscribeButton } from "@/components/ui/TranscriptControls";
 
 export default async function TranscriptPage({ params }: PageProps<"/[locale]/dashboard/recordings/[rid]">) {
@@ -94,59 +95,7 @@ export default async function TranscriptPage({ params }: PageProps<"/[locale]/da
               <DeleteTranscriptButton id={rid} label={t("delete")} confirmText={t("deleteConfirm")} />
             </div>
 
-            <section className="card mt-6 p-5" data-testid="summary">
-              <h2 className="text-lg font-bold">{t("summary")}</h2>
-              {s ? (
-                <div className="mt-3 flex flex-col gap-4">
-                  {s.summary && <p className="leading-relaxed">{s.summary}</p>}
-                  {s.key_points.length > 0 && (
-                    <div>
-                      <h3 className="font-semibold">{t("keyPoints")}</h3>
-                      <ul className="mt-1 list-disc ps-6">
-                        {s.key_points.map((k, i) => (
-                          <li key={i}>{k}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {s.decisions.length > 0 && (
-                    <div>
-                      <h3 className="font-semibold">{t("decisions")}</h3>
-                      <ul className="mt-1 list-disc ps-6">
-                        {s.decisions.map((k, i) => (
-                          <li key={i}>{k}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {s.action_items.length > 0 && (
-                    <div>
-                      <h3 className="font-semibold">{t("actionItems")}</h3>
-                      <ul className="mt-1 flex flex-col gap-1" data-testid="action-items">
-                        {s.action_items.map((a, i) => (
-                          <li key={i} className="flex flex-wrap gap-x-3 rounded bg-slate-50 px-3 py-2">
-                            <span>☐ {a.task}</span>
-                            {a.owner && (
-                              <span className="text-sm text-slate-600">
-                                {t("owner")}: {a.owner}
-                              </span>
-                            )}
-                            {a.due && (
-                              <span className="text-sm text-slate-600">
-                                {t("due")}: {a.due}
-                              </span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  <p className="text-xs text-slate-400">{t("aiNote")}</p>
-                </div>
-              ) : (
-                <p className="mt-2 text-slate-500">{running ? t("summaryPending") : t("noSummary")}</p>
-              )}
-            </section>
+            <SummarySection summary={s ?? null} emptyText={running ? t("summaryPending") : t("noSummary")} />
 
             <section className="card mt-6 p-5">
               <h2 className="text-lg font-bold">{t("transcript")}</h2>

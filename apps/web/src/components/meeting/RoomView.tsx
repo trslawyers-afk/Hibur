@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   RoomAudioRenderer,
@@ -11,7 +11,7 @@ import {
   useRoomContext,
   useTracks,
 } from "@livekit/components-react";
-import { ConnectionState, Track } from "livekit-client";
+import { ConnectionState, Track, type ByteStreamReader } from "livekit-client";
 import { meetingSettings } from "@hibur/config";
 import { Stage, type LayoutMode } from "./Stage";
 import { ControlBar, MoreIcons, type PanelKind } from "./ControlBar";
@@ -21,10 +21,23 @@ import { useWhiteboard, WhiteboardView } from "./Whiteboard";
 import { PollsPanel, usePolls } from "./Polls";
 import { CaptionsOverlay, useCaptions } from "./Captions";
 import { BreakoutPanel, useBreakoutMoves } from "./Breakouts";
+import { QAPanel, useQA } from "./QA";
+import { TimerBadge, TimerDialog } from "./Timer";
+import { useNoiseFilter } from "./NoiseFilter";
 import { BrandLogo } from "./branding-context";
 import { ChatPanel } from "./ChatPanel";
 import { ParticipantsPanel } from "./ParticipantsPanel";
-import { CHAT_TOPIC, minutesLeft, sanitizeChatText, type ChatMessage } from "./chat";
+import {
+  CHAT_TOPIC,
+  FILE_TOPIC,
+  fileBlob,
+  MAX_FILE_BYTES,
+  minutesLeft,
+  PRIVATE_FILE_TOPIC,
+  safeFileName,
+  sanitizeChatText,
+  type ChatMessage,
+} from "./chat";
 import type { JoinInfo } from "./MeetingClient";
 import { CopyLinkButton } from "@/components/ui/CopyLinkButton";
 import { useMeetingApi, useMyRole, useRoomMeta } from "./hooks";
@@ -46,6 +59,7 @@ export function RoomView({
 }) {
   const t = useTranslations("room");
   const tf = useTranslations("features");
+  const tc = useTranslations("chat");
   const locale = useLocale();
   const room = useRoomContext();
   const { localParticipant } = useLocalParticipant();
@@ -62,7 +76,7 @@ export function RoomView({
   const meta = useRoomMeta();
   const api = useMeetingApi(meetingId, info.token);
   const tr = useTranslations("recording");
-  const [dialog, setDialog] = useState<"record" | "leave" | "captions" | null>(null);
+  const [dialog, setDialog] = useState<"record" | "leave" | "captions" | "timer" | null>(null);
   const [myRecordingId, setMyRecordingId] = useState<string | null>(null);
 
   // --- Extra in-meeting features ---
@@ -72,8 +86,14 @@ export function RoomView({
   const background = useBackgroundEffect();
   const board = useWhiteboard();
   const polls = usePolls(() => setPanel((p) => (p === null ? "polls" : p)));
+  const qa = useQA();
+  const noise = useNoiseFilter();
   const [captionsHidden, setCaptionsHidden] = useState(false);
-  const captions = useCaptions(!!meta.captions, locale);
+  // While the host saves the transcript, my own final caption lines are sent to the server
+  const captions = useCaptions(!!meta.captions, locale, (text) => {
+    if (meta.notesId && !moves.inBreakout) void api("notes", { x: text });
+  });
+  const [saveNotes, setSaveNotes] = useState(true);
   const moves = useBreakoutMoves({
     meta,
     identity: localParticipant.identity,
@@ -92,7 +112,11 @@ export function RoomView({
   }
 
   async function toggleCaptionsForAll() {
-    const r = await api("moderate", { action: "set_captions", enabled: !meta.captions });
+    const r = await api("moderate", {
+      action: "set_captions",
+      enabled: !meta.captions,
+      save: !meta.captions && saveNotes && !moves.inBreakout,
+    });
     if (!r.ok) setToast(tf("actionFailed"));
   }
 
@@ -143,6 +167,81 @@ export function RoomView({
     });
     return () => room.unregisterTextStreamHandler(CHAT_TOPIC);
   }, [room]);
+
+  // Incoming files (kept in memory only; links are released when leaving the meeting)
+  const fileUrls = useRef<string[]>([]);
+  useEffect(() => {
+    const handler = (isPrivate: boolean) => async (reader: ByteStreamReader, { identity }: { identity: string }) => {
+      if ((reader.info.size ?? 0) > MAX_FILE_BYTES) return;
+      const chunks = await reader.readAll();
+      const { blob, image } = fileBlob(chunks, reader.info.mimeType);
+      if (blob.size > MAX_FILE_BYTES) return;
+      const url = URL.createObjectURL(blob);
+      fileUrls.current.push(url);
+      const sender = room.getParticipantByIdentity(identity);
+      const fromName = sender?.name || identity;
+      setMessages((m) => [
+        ...m,
+        {
+          id: reader.info.id,
+          fromIdentity: identity,
+          fromName,
+          text: "",
+          timestamp: reader.info.timestamp,
+          outgoing: false,
+          privatePeer: isPrivate ? { identity, name: fromName } : undefined,
+          file: { name: safeFileName(reader.info.name), size: blob.size, url, image },
+        },
+      ]);
+      setUnread((u) => u + 1);
+    };
+    room.registerByteStreamHandler(FILE_TOPIC, handler(false));
+    room.registerByteStreamHandler(PRIVATE_FILE_TOPIC, handler(true));
+    return () => {
+      room.unregisterByteStreamHandler(FILE_TOPIC);
+      room.unregisterByteStreamHandler(PRIVATE_FILE_TOPIC);
+    };
+  }, [room]);
+  useEffect(() => () => fileUrls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+
+  const [sendingFile, setSendingFile] = useState<number | null>(null);
+  const sendFile = useCallback(
+    async (file: File, toIdentity: string | null) => {
+      if (file.size > MAX_FILE_BYTES) return setToast(tc("fileTooBig"));
+      setSendingFile(0);
+      try {
+        const info = await localParticipant.sendFile(file, {
+          topic: toIdentity ? PRIVATE_FILE_TOPIC : FILE_TOPIC,
+          destinationIdentities: toIdentity ? [toIdentity] : undefined,
+          mimeType: file.type || "application/octet-stream",
+          onProgress: (p) => setSendingFile(Math.round(p * 100)),
+        });
+        const { blob, image } = fileBlob([new Uint8Array(await file.arrayBuffer())], file.type);
+        const url = URL.createObjectURL(blob);
+        fileUrls.current.push(url);
+        const peer = toIdentity ? room.getParticipantByIdentity(toIdentity) : undefined;
+        setMessages((m) => [
+          ...m,
+          {
+            id: info.id,
+            fromIdentity: localParticipant.identity,
+            fromName: localParticipant.name || "",
+            text: "",
+            timestamp: Date.now(),
+            outgoing: true,
+            privatePeer: toIdentity ? { identity: toIdentity, name: peer?.name || toIdentity } : undefined,
+            file: { name: safeFileName(file.name), size: file.size, url, image },
+          },
+        ]);
+      } catch (e) {
+        console.warn("file send failed", e);
+        setToast(tc("fileFailed"));
+      } finally {
+        setSendingFile(null);
+      }
+    },
+    [localParticipant, room, tc],
+  );
 
   useEffect(() => {
     if (panel === "chat") setUnread(0);
@@ -206,9 +305,15 @@ export function RoomView({
               ✋ {hands.length}
             </button>
           )}
+          <TimerBadge raw={meta.timer} canEdit={isMod} onEdit={() => setDialog("timer")} />
           {meta.captions && (
             <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-xs" data-testid="captions-on">
               CC
+            </span>
+          )}
+          {meta.captions && meta.notesId && (
+            <span className="shrink-0 rounded-full bg-sky-600 px-2 py-0.5 text-xs" title={tf("notesOnHint")} data-testid="notes-on">
+              {tf("notesOn")}
             </span>
           )}
           {meta.recording && (
@@ -239,6 +344,7 @@ export function RoomView({
           data-testid="stage"
           // With a picture background, show my own video unmirrored so text in the picture reads correctly
           data-unmirror-self={background.choice.mode === "image" ? "true" : undefined}
+          data-noise-filter={noise.active ? "on" : undefined}
         >
           {board.open ? (
             <WhiteboardView board={board} />
@@ -263,6 +369,8 @@ export function RoomView({
           <div className="fixed inset-0 z-20 sm:static sm:z-auto">
             {panel === "polls" ? (
               <PollsPanel state={polls} onClose={() => setPanel(null)} />
+            ) : panel === "qa" ? (
+              <QAPanel state={qa} onClose={() => setPanel(null)} />
             ) : panel === "background" ? (
               <BackgroundPanel effect={background} onClose={() => setPanel(null)} />
             ) : panel === "breakout" ? (
@@ -282,6 +390,8 @@ export function RoomView({
                 participants={participants}
                 localIdentity={localParticipant.identity}
                 onSend={sendChat}
+                onSendFile={sendFile}
+                sendingFile={sendingFile}
                 onClose={() => setPanel(null)}
               />
             ) : (
@@ -291,6 +401,18 @@ export function RoomView({
                 myRole={myRole}
                 waitingRoom={!!meta.waitingRoom}
                 hands={hands.map((p) => p.identity)}
+                onRename={async (name, identity) => {
+                  const r = await api("rename", identity ? { name, identity } : { name });
+                  if (!r.ok) setToast(tf("actionFailed"));
+                  else if (!identity) {
+                    try {
+                      localStorage.setItem("hibur.displayName", name);
+                    } catch {
+                      /* ignore */
+                    }
+                  }
+                  return r.ok;
+                }}
                 onLowerHand={(identity) => void toggleHand(identity)}
                 api={api}
                 onClose={() => setPanel(null)}
@@ -321,6 +443,36 @@ export function RoomView({
         onWhiteboard={board.toggle}
         pollsUnseen={polls.unseen}
         more={[
+          {
+            label: tf("qa"),
+            icon: <MoreIcons.MessageCircleQuestion size={18} />,
+            onClick: () => setPanel("qa"),
+            active: panel === "qa",
+            badge: panel === "qa" ? 0 : qa.unseen,
+            testId: "more-qa",
+          },
+          ...(isMod
+            ? [
+                {
+                  label: tf("timer"),
+                  icon: <MoreIcons.Timer size={18} />,
+                  onClick: () => setDialog("timer"),
+                  active: !!meta.timer,
+                  testId: "more-timer",
+                },
+              ]
+            : []),
+          ...(noise.supported
+            ? [
+                {
+                  label: noise.enabled ? tf("noiseOff") : tf("noiseOn"),
+                  icon: <MoreIcons.AudioLines size={18} />,
+                  onClick: () => noise.setEnabled(!noise.enabled),
+                  active: noise.enabled,
+                  testId: "more-noise",
+                },
+              ]
+            : []),
           {
             label: tf("background"),
             icon: <MoreIcons.ImageIcon size={18} />,
@@ -363,6 +515,9 @@ export function RoomView({
         ]}
       />
       {moves.inviteDialog}
+      {dialog === "timer" && (
+        <TimerDialog api={api} running={!!meta.timer} onClose={() => setDialog(null)} onError={setToast} />
+      )}
       {dialog === "captions" && (
         <Dialog
           title={tf("captionsTitle")}
@@ -386,6 +541,18 @@ export function RoomView({
           }
         >
           {tf("captionsText")}
+          {!moves.inBreakout && (
+            <label className="mt-3 flex items-start gap-2 text-slate-800">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={saveNotes}
+                onChange={(e) => setSaveNotes(e.target.checked)}
+                data-testid="captions-save"
+              />
+              <span>{tf("saveNotes")}</span>
+            </label>
+          )}
         </Dialog>
       )}
       <RecordingConsent meta={meta} api={api} autoConsentFor={myRecordingId} />

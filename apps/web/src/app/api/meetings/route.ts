@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/server/session";
 import { createMeeting } from "@/server/meetings";
 import { rateLimit } from "@/server/rate-limit";
 import { audit } from "@/server/audit";
+import { cleanCohostEmails, MAX_COHOST_EMAILS } from "@/lib/emails";
 
 const Body = z.object({
   title: z.string().trim().min(1).max(120),
@@ -16,6 +17,7 @@ const Body = z.object({
   durationMinutes: z.number().int().min(5).max(24 * 60).optional(),
   recurrence: z.enum(["none", "daily", "weekly", "monthly"]).optional(),
   recurrenceCount: z.number().int().min(2).max(100).optional().nullable(),
+  cohostEmails: z.array(z.string().max(254)).max(MAX_COHOST_EMAILS).optional(),
   timezone: z
     .string()
     .max(64)
@@ -38,8 +40,11 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const d = parsed.data;
+  const cohostEmails = cleanCohostEmails(d.cohostEmails ?? []);
+  if (!cohostEmails) return NextResponse.json({ error: "invalid_email" }, { status: 400 });
   const meeting = await createMeeting(user, {
     ...d,
+    cohostEmails,
     password: d.password || null,
     scheduledAt: d.scheduledAt ? new Date(d.scheduledAt) : null,
   });

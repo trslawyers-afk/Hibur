@@ -22,6 +22,9 @@ import {
   MonitorUp,
   MonitorX,
   UserRound,
+  AudioLines,
+  MessageCircleQuestionMark as MessageCircleQuestion,
+  Timer,
   Users,
   Video,
   VideoOff,
@@ -29,13 +32,14 @@ import {
 import type { LayoutMode } from "./Stage";
 import { ReactionPicker } from "./Reactions";
 
-export type PanelKind = "chat" | "people" | "polls" | "background" | "breakout";
+export type PanelKind = "chat" | "people" | "polls" | "background" | "breakout" | "qa";
 
 export interface MoreItem {
   label: string;
   icon: React.ReactNode;
   onClick: () => void;
   active?: boolean;
+  badge?: number;
   testId: string;
 }
 
@@ -209,7 +213,13 @@ export function ControlBar(props: {
         </CtrlButton>
       )}
       <div className="relative">
-        <CtrlButton label={t("more")} onClick={() => setMoreOpen((v) => !v)} active={moreOpen} testId="toggle-more">
+        <CtrlButton
+          label={t("more")}
+          onClick={() => setMoreOpen((v) => !v)}
+          active={moreOpen}
+          badge={moreOpen ? 0 : props.more.reduce((n, m) => n + (m.badge ?? 0), 0)}
+          testId="toggle-more"
+        >
           <Ellipsis size={20} />
         </CtrlButton>
         {moreOpen && (
@@ -226,7 +236,8 @@ export function ControlBar(props: {
                 data-testid={m.testId}
               >
                 {m.icon}
-                {m.label}
+                <span className="flex-1">{m.label}</span>
+                {!!m.badge && <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-bold">{m.badge}</span>}
               </button>
             ))}
           </div>
@@ -239,4 +250,4 @@ export function ControlBar(props: {
   );
 }
 
-export const MoreIcons = { Captions, ImageIcon, Split };
+export const MoreIcons = { Captions, ImageIcon, Split, AudioLines, MessageCircleQuestion, Timer };

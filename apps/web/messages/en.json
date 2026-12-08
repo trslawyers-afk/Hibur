@@ -85,7 +85,16 @@
     "invitesFailed": "Sending invitations failed",
     "delete": "Delete",
     "deleteConfirm": "Delete this meeting and all its recordings?",
-    "recordings": "Recordings"
+    "recordings": "Recordings",
+    "notes": "Meeting notes",
+    "cohosts": "Co-hosts",
+    "cohostsOptional": "Co-hosts (optional)",
+    "cohostsPlaceholder": "name@example.com, …",
+    "cohostsHint": "Anyone signed up with one of these addresses becomes a co-host as soon as they join.",
+    "cohostsInvalid": "One of the email addresses is not valid",
+    "cohostsSaved": "Co-hosts saved",
+    "createFailed": "Could not create the meeting",
+    "save": "Save"
   },
   "prejoin": {
     "title": "Ready to join?",
@@ -151,7 +160,11 @@
     "lowerHand": "Lower hand",
     "whiteboard": "Whiteboard",
     "polls": "Polls",
-    "more": "More"
+    "more": "More",
+    "rename": "Rename",
+    "newName": "New name",
+    "save": "Save",
+    "cancel": "Cancel"
   },
   "chat": {
     "title": "Chat",
@@ -162,7 +175,11 @@
     "privateTo": "Private to {name}",
     "privateFrom": "Private from {name}",
     "empty": "No messages yet",
-    "close": "Close"
+    "close": "Close",
+    "attach": "Send a file",
+    "fileTooBig": "The file is too big (up to 25MB)",
+    "fileFailed": "Sending the file failed",
+    "sendingFile": "Sending file… {progress}%"
   },
   "host": {
     "waitingCount": "{count, plural, one {# person is} other {# people are}} waiting",
@@ -234,7 +251,7 @@
       "pro": "Pro"
     },
     "branding": "Your logo and color on the meeting page",
-    "interactive": "Raise hand, reactions, whiteboard, polls, breakout rooms, captions and backgrounds"
+    "interactive": "Raise hand, reactions, whiteboard, polls, Q&A, breakout rooms, captions, timer, file sharing, noise removal and backgrounds"
   },
   "billing": {
     "title": "Subscription & billing",
@@ -320,7 +337,7 @@
     },
     "sharing": {
       "title": "Third parties",
-      "text": "[To complete: storage, payment, email and infrastructure providers, and the countries where data is kept.] Live captions (only when the host turns them on): speech is turned into text in each participant's browser; in browsers like Chrome the audio is sent to the browser maker's speech service. Captions are not stored by us."
+      "text": "[To complete: storage, payment, email and infrastructure providers, and the countries where data is kept.] Live captions (only when the host turns them on): speech is turned into text in each participant's browser; in browsers like Chrome the audio is sent to the browser maker's speech service. Captions are stored only if the host chose \"save the transcript\" (everyone sees this), and then only for the meeting owner. If an external summary service is set up (e.g. Google Gemini), the transcript text is sent to it to write the summary. Files sent in the chat go directly between participants and are not stored by us."
     },
     "retention": {
       "title": "Retention",
@@ -349,9 +366,16 @@
     "captionsShow": "Show captions",
     "captionsHide": "Hide captions",
     "captionsTitle": "Turn on live captions?",
-    "captionsText": "Each participant's speech is turned into text and shown to everyone. This happens in each participant's browser; in browsers like Chrome the audio is sent to the browser maker's speech service (e.g. Google). Captions are not saved. Works best in Chrome and Edge.",
+    "captionsText": "Each participant's speech is turned into text and shown to everyone. This happens in each participant's browser; in browsers like Chrome the audio is sent to the browser maker's speech service (e.g. Google). Works best in Chrome and Edge.",
     "captionsUnsupported": "Your browser can't make captions, so your speech won't be captioned. Chrome or Edge recommended.",
-    "captionsBlocked": "Speech recognition is blocked, so your speech won't be captioned."
+    "captionsBlocked": "Speech recognition is blocked, so your speech won't be captioned.",
+    "qa": "Q&A",
+    "timer": "Timer",
+    "noiseOn": "Remove background noise",
+    "noiseOff": "Stop noise removal",
+    "notesOn": "Transcript saved",
+    "notesOnHint": "The host is saving the caption transcript. A summary will be written at the end and sent to the meeting owner.",
+    "saveNotes": "Save the transcript and get a summary at the end. Everyone will see that it is being saved."
   },
   "background": {
     "title": "Background",
@@ -437,5 +461,52 @@
     "save": "Save",
     "saved": "Saved ✓",
     "saveFailed": "Couldn't save. Please try again."
+  },
+  "timer": {
+    "title": "Timer",
+    "timesUp": "Time's up",
+    "failed": "Could not set the timer",
+    "cancel": "Cancel",
+    "stop": "Stop timer",
+    "countdown": "Countdown:",
+    "minutes": "{m} min",
+    "custom": "Minutes",
+    "minutesUnit": "minutes",
+    "start": "Start",
+    "stopwatch": "Stopwatch (count up)"
+  },
+  "qa": {
+    "title": "Q&A",
+    "empty": "No questions yet. Ask something, and others can vote it up.",
+    "answered": "Answered",
+    "upvote": "I want to know too",
+    "reopen": "Reopen",
+    "markAnswered": "Mark answered",
+    "delete": "Delete",
+    "placeholder": "Ask a question…",
+    "send": "Send"
+  },
+  "notes": {
+    "title": "Meeting notes",
+    "back": "Back to meetings",
+    "backToList": "Back to notes",
+    "intro": "When captions are on and \"save the transcript\" is checked, the transcript is saved here and a summary is written at the end. No video recording.",
+    "empty": "No notes yet.",
+    "lines": "{count, plural, one {# line} other {# lines}}",
+    "status": {
+      "collecting": "In the meeting",
+      "summarizing": "Summarizing…",
+      "ready": "Ready",
+      "failed": "Summary failed"
+    },
+    "failed": "Writing the summary failed. You can try again.",
+    "finishNow": "Finish and summarize now",
+    "resummarize": "Rewrite the summary",
+    "delete": "Delete",
+    "deleteConfirm": "Delete the transcript and summary permanently?",
+    "collecting": "The meeting is still going on. The summary will be written at the end.",
+    "noSummary": "No summary (too little speech).",
+    "noSummarizer": "No summary service is set up on this site, so only the transcript was saved. See docs/vercel.md to set one up.",
+    "noLines": "No lines were saved."
   }
 }

@@ -18,6 +18,8 @@ export interface MeetingInput {
   recurrence?: "none" | "daily" | "weekly" | "monthly";
   recurrenceCount?: number | null;
   timezone?: string;
+  /** Already cleaned (lower case, valid) */
+  cohostEmails?: string[];
 }
 
 export async function createMeeting(owner: User, input: MeetingInput) {
@@ -35,6 +37,7 @@ export async function createMeeting(owner: User, input: MeetingInput) {
       recurrence: input.recurrence ?? "none",
       recurrenceCount: input.recurrence && input.recurrence !== "none" ? (input.recurrenceCount ?? 10) : null,
       timezone: input.timezone ?? "Asia/Jerusalem",
+      cohostEmails: input.cohostEmails ?? [],
     })
     .returning();
   return m;
@@ -99,10 +102,14 @@ export async function joinMeeting(opts: {
   let role: Role = "participant";
   if (isOwner) role = "host";
   else if (opts.user) {
-    const co = await db.query.meetingCohosts.findFirst({
-      where: and(eq(schema.meetingCohosts.meetingId, meeting.id), eq(schema.meetingCohosts.userId, opts.user.id)),
-    });
-    if (co) role = "cohost";
+    // Co-hosts: named by email when the meeting was set up, or made co-host during an earlier session
+    if (meeting.cohostEmails.includes(opts.user.email.toLowerCase())) role = "cohost";
+    else {
+      const co = await db.query.meetingCohosts.findFirst({
+        where: and(eq(schema.meetingCohosts.meetingId, meeting.id), eq(schema.meetingCohosts.userId, opts.user.id)),
+      });
+      if (co) role = "cohost";
+    }
   }
 
   // Waiting room: ordinary participants wait for a host/co-host to admit them.
@@ -245,6 +252,11 @@ export async function reapExpiredMeetingsThrottled(): Promise<void> {
   if (Date.now() - lastReap < 20_000) return;
   lastReap = Date.now();
   await reapExpiredMeetings().catch((e) => console.error("reaper failed", e));
+  // Serverless hosting has no timers: close meeting notes that went quiet here too
+  // (after the response, so joining a meeting never waits for a summary to be written)
+  const { finalizeStaleNotes } = await import("@/server/notes");
+  const { after } = await import("next/server");
+  after(() => finalizeStaleNotes().catch((e) => console.error("notes finalize failed", e)));
 }
 
 export async function reapExpiredMeetings(now = new Date()): Promise<number> {

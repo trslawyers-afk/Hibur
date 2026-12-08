@@ -22,6 +22,12 @@ export function hostedDefaults(e: Env): Env {
     out.EMAIL_FROM ??= `חיבור <${e.GMAIL_ADDRESS.trim()}>`;
     out.EMAIL_PROVIDER ??= "smtp";
   }
+  // A free Google Gemini key → summaries of meeting notes
+  if (e.GEMINI_API_KEY && !e.SUMMARY_API_URL) {
+    out.SUMMARY_API_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+    out.SUMMARY_API_KEY = e.GEMINI_API_KEY.trim();
+    out.SUMMARY_MODEL ??= "gemini-3.8-flash";
+  }
   if (e.VERCEL) {
     const host = e.VERCEL_PROJECT_PRODUCTION_URL || e.VERCEL_URL;
     if (host) out.APP_URL ??= `https://${host}`;

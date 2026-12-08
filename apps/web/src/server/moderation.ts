@@ -2,9 +2,13 @@ import { and, eq } from "drizzle-orm";
 import { TrackSource, TrackType } from "livekit-server-sdk";
 import { db, schema } from "@/server/db";
 import { audit } from "@/server/audit";
+import { makeTimer, type TimerRequest } from "@/lib/timer";
+import { after } from "next/server";
+import { finalizeNotes, startNotes } from "@/server/notes";
 import {
   type AuthedParticipant,
   deleteBreakoutRooms,
+  getRoomMeta,
   parseParticipantMeta,
   patchRoomMeta,
   roomService,
@@ -17,7 +21,8 @@ export type ModerationAction =
   | { action: "make_cohost"; identity: string }
   | { action: "remove_cohost"; identity: string }
   | { action: "set_waiting_room"; enabled: boolean }
-  | { action: "set_captions"; enabled: boolean }
+  | { action: "set_captions"; enabled: boolean; save?: boolean }
+  | { action: "set_timer"; timer: TimerRequest }
   | { action: "end_meeting" };
 
 export type ModerationError = "forbidden" | "not_found" | "cannot_target_host";
@@ -92,14 +97,32 @@ export async function moderate(room: string, actor: AuthedParticipant, a: Modera
       await db.update(schema.meetings).set({ waitingRoom: a.enabled }).where(eq(schema.meetings.id, room));
       await patchRoomMeta(room, { waitingRoom: a.enabled });
       break;
-    case "set_captions":
-      await patchRoomMeta(actor.room, { captions: a.enabled });
+    case "set_captions": {
+      // Saving a transcript is only offered in the main room; the notes belong to the meeting's owner
+      const current = await getRoomMeta(actor.room);
+      const isMain = actor.room === room;
+      if (a.enabled) {
+        let notesId = current.notesId ?? null;
+        if (a.save && isMain && !notesId) notesId = await startNotes(room);
+        await patchRoomMeta(actor.room, { captions: true, notesId });
+      } else {
+        await patchRoomMeta(actor.room, { captions: false, notesId: null });
+        const done = current.notesId;
+        if (done) after(() => finalizeNotes(done));
+      }
       break;
-    case "end_meeting":
+    }
+    case "set_timer":
+      await patchRoomMeta(actor.room, { timer: makeTimer(a.timer) });
+      break;
+    case "end_meeting": {
+      const notesId = (await getRoomMeta(room).catch(() => ({}) as { notesId?: string | null })).notesId;
+      if (notesId) after(() => finalizeNotes(notesId));
       await rs.deleteRoom(room);
       await deleteBreakoutRooms(room).catch(() => {});
       await db.update(schema.meetings).set({ startedAt: null, endsAt: null }).where(eq(schema.meetings.id, room));
       break;
+    }
   }
   await audit(`moderation.${a.action}`, {
     meetingId: room,

@@ -33,6 +33,9 @@ export default async function DashboardPage({ params }: PageProps<"/[locale]/das
             <Link href="/dashboard/recordings" className="text-brand underline">
               {t("recordings")}
             </Link>
+            <Link href="/dashboard/notes" className="text-brand underline" data-testid="nav-notes">
+              {t("notes")}
+            </Link>
             <Link href="/settings/billing" className="rounded-full bg-slate-200 px-3 py-1" data-testid="plan-badge">
               {t("plan", { plan: user.plan === "pro" ? t("planPro") : t("planFree") })}
             </Link>
@@ -66,7 +69,7 @@ export default async function DashboardPage({ params }: PageProps<"/[locale]/das
                 <Link className="btn-primary" href={`/m/${m.id}`}>
                   {t("start")}
                 </Link>
-                <MeetingActions meetingId={m.id} />
+                <MeetingActions meetingId={m.id} cohostEmails={m.cohostEmails} />
               </div>
             </li>
           ))}
