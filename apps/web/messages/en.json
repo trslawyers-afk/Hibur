@@ -384,7 +384,8 @@
     "floatClose": "Close floating window",
     "floatSharing": "You are sharing your screen",
     "floatAlone": "No one else is here yet",
-    "floatFailed": "Couldn't open a floating window in this browser"
+    "floatFailed": "Couldn't open a floating window in this browser",
+    "floatMyScreen": "Your screen"
   },
   "background": {
     "title": "Background",

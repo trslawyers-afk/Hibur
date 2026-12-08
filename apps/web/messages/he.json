@@ -384,7 +384,8 @@
     "floatClose": "סגירת החלון הצף",
     "floatSharing": "אתם משתפים את המסך",
     "floatAlone": "עדיין אין משתתפים נוספים",
-    "floatFailed": "לא הצלחנו לפתוח חלון צף בדפדפן הזה"
+    "floatFailed": "לא הצלחנו לפתוח חלון צף בדפדפן הזה",
+    "floatMyScreen": "המסך שלכם"
   },
   "background": {
     "title": "רקע",

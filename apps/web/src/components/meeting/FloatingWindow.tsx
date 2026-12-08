@@ -70,7 +70,7 @@ export function useFloatingWindow(title: string) {
     const api = documentPiP();
     if (!api) return null;
     if (api.window) return api.window;
-    const w = await api.requestWindow({ width: 360, height: 320 });
+    const w = await api.requestWindow({ width: 360, height: 440 });
     copyStyles(document, w.document);
     w.document.title = titleRef.current;
     w.document.body.className = "m-0 h-screen overflow-hidden";
@@ -188,6 +188,7 @@ function FloatButton(props: { label: string; onClick: () => void; danger?: boole
 export function FloatingView(props: {
   win: Window;
   cameraTracks: TrackReferenceOrPlaceholder[];
+  screenTracks: TrackReferenceOrPlaceholder[];
   canShare: boolean;
   onShare: (enable: boolean) => Promise<void>;
   onError: (msg: string) => void;
@@ -208,6 +209,8 @@ export function FloatingView(props: {
   }, [props.cameraTracks, speaking, localParticipant.identity]);
 
   const cols = tiles.length <= 1 ? "grid-cols-1" : "grid-cols-2";
+  // A small preview of what I am sharing, so I can see what the others see
+  const myScreen = props.screenTracks.find((tr) => tr.participant.identity === localParticipant.identity && isTrackReference(tr));
 
   return createPortal(
     <div className="flex h-full flex-col gap-2 p-2" data-testid="float-view">
@@ -215,6 +218,12 @@ export function FloatingView(props: {
         <div className="flex items-center justify-center gap-2 rounded-lg bg-red-600/90 px-2 py-1 text-xs" data-testid="float-sharing">
           <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
           {tf("floatSharing")}
+        </div>
+      )}
+      {isScreenShareEnabled && myScreen && isTrackReference(myScreen) && (
+        <div className="relative aspect-video max-h-[45%] w-full shrink-0 overflow-hidden rounded-lg bg-black" data-testid="float-screen">
+          <VideoTrack trackRef={myScreen} className="h-full w-full object-contain" />
+          <span className="absolute bottom-1 start-1 rounded bg-black/60 px-1.5 text-[11px]">{tf("floatMyScreen")}</span>
         </div>
       )}
       {tiles.length > 0 ? (

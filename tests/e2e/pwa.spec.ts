@@ -41,6 +41,10 @@ test("floating window opens with screen sharing, controls the meeting, closes wh
   await expect.poll(() => inFloat<boolean>(page, 'return !!doc.querySelector("[data-testid=float-view]")')).toBe(true);
   await expect.poll(() => inFloat<boolean>(page, 'return !!doc.querySelector("[data-testid=float-sharing]")')).toBe(true);
   await expect.poll(() => inFloat<number>(page, 'return doc.querySelectorAll("[data-testid=float-tile]").length')).toBe(1);
+  // A small preview of my shared screen, with live video
+  await expect
+    .poll(() => inFloat<number>(page, 'const v = doc.querySelector("[data-testid=float-screen] video"); return v ? v.videoWidth : 0'))
+    .toBeGreaterThan(0);
   // Styles came along (Tailwind classes work in the floating window)
   expect(await inFloat<string>(page, 'return getComputedStyle(doc.body).overflow')).toBe("hidden");
 

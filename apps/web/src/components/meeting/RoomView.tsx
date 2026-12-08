@@ -662,6 +662,7 @@ export function RoomView({
         <FloatingView
           win={floating.win}
           cameraTracks={cameraTracks}
+          screenTracks={screenTracks}
           canShare={canShareScreen()}
           onShare={shareScreen}
           onError={setToast}
