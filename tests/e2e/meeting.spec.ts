@@ -63,7 +63,9 @@ test("host and guests meet: video tiles, general + private chat, screen share, l
   // Leave
   await guest2.getByTestId("leave").click();
   await expect(guest2.getByTestId("left-screen")).toBeVisible();
-  await expectTiles(page, 3);
+  // The shared screen and the host's camera remain (the presenter's camera is in the bubble)
+  await expectTiles(page, 2);
+  await expect(page.getByTestId("presenter-bubble")).toBeVisible();
 });
 
 test("password-protected meeting rejects a wrong password", async ({ page, browser }) => {
