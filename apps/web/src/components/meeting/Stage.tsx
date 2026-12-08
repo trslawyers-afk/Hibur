@@ -23,8 +23,9 @@ function Tile() {
   const { attributes } = useParticipantAttributes({ participant: ref.participant });
   const hand = !!attributes?.hand && ref.source !== "screen_share";
   return (
-    <div className="relative h-full w-full">
-      <ParticipantTile />
+    // Fixed to its grid cell: a tall phone video must never grow over the next tile
+    <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden">
+      <ParticipantTile className="h-full w-full" />
       {hand && (
         <span className="absolute end-2 top-2 z-10 rounded-full bg-amber-400 px-2 py-1 text-lg leading-none shadow" data-testid="hand-badge">
           ✋
