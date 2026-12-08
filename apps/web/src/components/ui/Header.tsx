@@ -15,9 +15,11 @@ export async function Header() {
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-        <Link href="/" className="flex items-center gap-2 text-xl font-bold text-brand">
-          <span className="inline-block h-7 w-7 rounded-lg bg-brand" aria-hidden />
-          {locale === "he" ? product.nameHe : product.name}
+        <Link href="/" className="flex shrink-0 items-center gap-2 text-xl font-bold text-brand" aria-label={locale === "he" ? product.nameHe : product.name}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/emblem.png" alt="" width={68} height={36} className="h-9 w-auto rounded-md" data-testid="site-logo" />
+          {/* On phones the logo alone is enough: the name would crowd the menu */}
+          <span className="hidden sm:inline">{locale === "he" ? product.nameHe : product.name}</span>
         </Link>
         <nav className="flex items-center gap-3 text-sm">
           <Link href="/pricing" className="hover:text-brand">

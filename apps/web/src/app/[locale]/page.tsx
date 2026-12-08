@@ -13,6 +13,8 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
     <>
       <Header />
       <main className="mx-auto flex max-w-3xl flex-col items-center px-4 py-20 text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/logo.jpg" alt={locale === "he" ? "חיבור" : "Hibur"} width={870} height={645} className="mb-8 w-64 rounded-2xl shadow-sm sm:w-80" />
         <h1 className="text-4xl font-bold sm:text-5xl">{t("title")}</h1>
         <p className="mt-4 text-lg text-slate-600">{t("subtitle")}</p>
         <HomeActions loggedIn={!!user} defaultTitle={user ? user.name : ""} />

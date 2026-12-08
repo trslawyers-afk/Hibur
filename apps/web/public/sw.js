@@ -3,7 +3,7 @@
  * Meetings are always live, so nothing personal is cached: pages and API calls go to the network.
  * Only the app's own static files are kept, so the app opens fast, and a simple page is shown when offline.
  */
-const CACHE = "hibur-v1";
+const CACHE = "hibur-v2";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png", "/icons/icon-512.png"];
 
