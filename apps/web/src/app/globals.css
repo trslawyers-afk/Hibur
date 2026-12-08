@@ -46,3 +46,8 @@ body {
 .reaction-float {
   animation: float-up 4s ease-out forwards;
 }
+
+/* Self-view is normally mirrored; with a picture background that would show the picture backwards */
+[data-unmirror-self="true"] .lk-participant-media-video[data-lk-local-participant="true"][data-lk-source="camera"] {
+  transform: none !important;
+}

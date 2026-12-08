@@ -171,6 +171,14 @@ test("background panel: choices are remembered", async ({ page }) => {
   await page.getByTestId("bg-blur-light").click();
   const saved = await page.evaluate(() => localStorage.getItem("hibur.background"));
   expect(JSON.parse(saved!)).toEqual({ mode: "blur", strength: "light" });
+
+  // A picture background is shown the right way round in my own view (not mirrored)
+  await page.getByTestId("bg-preset").first().click();
+  await expect(page.getByTestId("stage")).toHaveAttribute("data-unmirror-self", "true");
+  const selfVideo = page.locator('.lk-participant-media-video[data-lk-local-participant="true"][data-lk-source="camera"]');
+  await expect(selfVideo).toHaveCSS("transform", "none");
+  await page.getByTestId("bg-none").click();
+  await expect(page.getByTestId("stage")).not.toHaveAttribute("data-unmirror-self", "true");
 });
 
 test("branding: a Pro host's logo and color appear in their meetings", async ({ page, browser }) => {

@@ -234,7 +234,12 @@ export function RoomView({
       )}
 
       <div className="flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1 p-2" data-testid="stage">
+        <div
+          className="relative min-w-0 flex-1 p-2"
+          data-testid="stage"
+          // With a picture background, show my own video unmirrored so text in the picture reads correctly
+          data-unmirror-self={background.choice.mode === "image" ? "true" : undefined}
+        >
           {board.open ? (
             <WhiteboardView board={board} />
           ) : (
