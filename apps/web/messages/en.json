@@ -17,7 +17,11 @@
     "settings": "Settings",
     "privacy": "Privacy",
     "changeServer": "Change server",
-    "branding": "Branding"
+    "branding": "Branding",
+    "installApp": "Install app",
+    "installIosTitle": "Install on iPhone / iPad",
+    "installIosSteps": "Tap the Share button {share} in Safari, then \"Add to Home Screen\".",
+    "close": "Close"
   },
   "home": {
     "title": "Meetings, one click away",
@@ -375,7 +379,12 @@
     "noiseOff": "Stop noise removal",
     "notesOn": "Transcript saved",
     "notesOnHint": "The host is saving the caption transcript. A summary will be written at the end and sent to the meeting owner.",
-    "saveNotes": "Save the transcript and get a summary at the end. Everyone will see that it is being saved."
+    "saveNotes": "Save the transcript and get a summary at the end. Everyone will see that it is being saved.",
+    "floatOpen": "Floating window",
+    "floatClose": "Close floating window",
+    "floatSharing": "You are sharing your screen",
+    "floatAlone": "No one else is here yet",
+    "floatFailed": "Couldn't open a floating window in this browser"
   },
   "background": {
     "title": "Background",

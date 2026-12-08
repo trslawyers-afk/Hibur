@@ -25,6 +25,7 @@ import {
   AudioLines,
   MessageCircleQuestionMark as MessageCircleQuestion,
   Timer,
+  PictureInPicture2,
   Users,
   Video,
   VideoOff,
@@ -93,6 +94,8 @@ export function ControlBar(props: {
   whiteboardUnseen: boolean;
   onWhiteboard: () => void;
   pollsUnseen: number;
+  /** Starts or stops sharing my screen (also opens the floating window) */
+  onShareScreen: (enable: boolean) => Promise<void>;
   more: MoreItem[];
 }) {
   const t = useTranslations("room");
@@ -137,7 +140,7 @@ export function ControlBar(props: {
         <CtrlButton
           label={isScreenShareEnabled ? t("stopShare") : t("shareScreen")}
           onClick={() =>
-            safe(() => localParticipant.setScreenShareEnabled(!isScreenShareEnabled, { audio: true }), t("screenShareError"))
+            safe(() => props.onShareScreen(!isScreenShareEnabled), t("screenShareError"))
           }
           active={isScreenShareEnabled}
           testId="toggle-screen"
@@ -250,4 +253,4 @@ export function ControlBar(props: {
   );
 }
 
-export const MoreIcons = { Captions, ImageIcon, Split, AudioLines, MessageCircleQuestion, Timer };
+export const MoreIcons = { Captions, ImageIcon, Split, AudioLines, MessageCircleQuestion, Timer, PictureInPicture2 };

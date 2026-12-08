@@ -24,6 +24,8 @@ import { BreakoutPanel, useBreakoutMoves } from "./Breakouts";
 import { QAPanel, useQA } from "./QA";
 import { TimerBadge, TimerDialog } from "./Timer";
 import { useNoiseFilter } from "./NoiseFilter";
+import { FloatingView, openVideoPip, useFloatingWindow, videoPipSupported } from "./FloatingWindow";
+import { canShareScreen } from "@/lib/livekit-url";
 import { BrandLogo } from "./branding-context";
 import { ChatPanel } from "./ChatPanel";
 import { ParticipantsPanel } from "./ParticipantsPanel";
@@ -62,7 +64,7 @@ export function RoomView({
   const tc = useTranslations("chat");
   const locale = useLocale();
   const room = useRoomContext();
-  const { localParticipant } = useLocalParticipant();
+  const { localParticipant, isScreenShareEnabled: sharing } = useLocalParticipant();
   const participants = useParticipants();
   const connection = useConnectionState();
   const [layout, setLayout] = useState<LayoutMode>("gallery");
@@ -135,6 +137,41 @@ export function RoomView({
     if (r.ok) setMyRecordingId(r.data.id);
     else setToast(r.status === 402 ? tr("planRequired") : tr("startFailed"));
   }
+
+  // --- Floating window (stays over other apps, e.g. while sharing my screen) ---
+  const floating = useFloatingWindow(info.title);
+  const floatAutoOpened = useRef(false);
+  const [videoPip, setVideoPip] = useState(false);
+  useEffect(() => setVideoPip(videoPipSupported()), []);
+
+  const shareScreen = useCallback(
+    async (enable: boolean) => {
+      // Opened first, while the click still counts, so it can float over the app being shared
+      let opened = false;
+      if (enable && floating.supported && !floating.win) {
+        opened = !!(await floating.open().catch(() => null));
+        floatAutoOpened.current = opened;
+      }
+      try {
+        await localParticipant.setScreenShareEnabled(enable, { audio: true });
+      } catch (e) {
+        if (opened) floating.close();
+        throw e;
+      }
+    },
+    [floating, localParticipant],
+  );
+
+  // When sharing ends (also from the browser's own "Stop sharing" bar), close the window it opened
+  const wasSharing = useRef(false);
+  const closeFloating = floating.close;
+  useEffect(() => {
+    if (wasSharing.current && !sharing && floatAutoOpened.current) {
+      floatAutoOpened.current = false;
+      closeFloating();
+    }
+    wasSharing.current = sharing;
+  }, [sharing, closeFloating]);
 
   const cameraTracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }], { onlySubscribed: false });
   const screenTracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], { onlySubscribed: false });
@@ -442,7 +479,27 @@ export function RoomView({
         whiteboardUnseen={board.unseen}
         onWhiteboard={board.toggle}
         pollsUnseen={polls.unseen}
+        onShareScreen={shareScreen}
         more={[
+          ...(floating.supported || videoPip
+            ? [
+                {
+                  label: floating.win ? tf("floatClose") : tf("floatOpen"),
+                  icon: <MoreIcons.PictureInPicture2 size={18} />,
+                  onClick: () => {
+                    if (floating.supported) {
+                      floatAutoOpened.current = false;
+                      if (floating.win) floating.close();
+                      else void floating.open().catch(() => setToast(tf("floatFailed")));
+                    } else {
+                      void openVideoPip().then((ok) => !ok && setToast(tf("floatFailed")));
+                    }
+                  },
+                  active: !!floating.win,
+                  testId: "more-float",
+                },
+              ]
+            : []),
           {
             label: tf("qa"),
             icon: <MoreIcons.MessageCircleQuestion size={18} />,
@@ -600,6 +657,15 @@ export function RoomView({
         >
           {t("leaveText")}
         </Dialog>
+      )}
+      {floating.win && (
+        <FloatingView
+          win={floating.win}
+          cameraTracks={cameraTracks}
+          canShare={canShareScreen()}
+          onShare={shareScreen}
+          onError={setToast}
+        />
       )}
       <RoomAudioRenderer />
       <StartAudio label={t("enableAudio")} className="fixed bottom-24 start-1/2 z-30 -translate-x-1/2 rounded-lg bg-brand px-4 py-2" />

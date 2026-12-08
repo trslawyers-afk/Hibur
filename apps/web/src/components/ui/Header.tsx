@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/server/session";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { LogoutButton } from "./LogoutButton";
 import { AppServerSwitch } from "./AppServerSwitch";
+import { InstallAppButton } from "./Pwa";
 import { getLocale } from "next-intl/server";
 
 export async function Header() {
@@ -46,6 +47,12 @@ export async function Header() {
               </Link>
             </>
           )}
+          <InstallAppButton
+            label={t("installApp")}
+            iosTitle={t("installIosTitle")}
+            iosSteps={t.raw("installIosSteps") as string}
+            close={t("close")}
+          />
           <AppServerSwitch label={t("changeServer")} />
           <LanguageSwitcher />
         </nav>

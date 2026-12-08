@@ -1,14 +1,26 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { product } from "@hibur/config";
 import { routing, isRtl } from "@/i18n/routing";
+import { PwaSetup } from "@/components/ui/Pwa";
 import "../globals.css";
 
 export const metadata: Metadata = {
   title: product.name,
   description: product.name,
+  applicationName: product.nameHe,
+  icons: {
+    icon: [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: "/icons/apple-touch-icon.png",
+  },
+  // Installed on iPhone/iPad from "Add to Home Screen": opens full screen like an app
+  appleWebApp: { capable: true, title: product.nameHe, statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: product.brandColor,
 };
 
 export function generateStaticParams() {
@@ -22,6 +34,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   return (
     <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} style={{ ["--brand" as string]: product.brandColor }}>
       <body>
+        <PwaSetup />
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
     </html>

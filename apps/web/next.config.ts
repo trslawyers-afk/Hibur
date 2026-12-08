@@ -26,6 +26,14 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // The installed app's service worker must always be the latest one
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
     ];
   },
 };
