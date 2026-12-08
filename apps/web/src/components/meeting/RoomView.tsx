@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   RoomAudioRenderer,
@@ -46,6 +46,7 @@ import { useMeetingApi, useMyRole, useRoomMeta } from "./hooks";
 import { WaitingRoomNotice } from "./WaitingRoomNotice";
 import { RecordingConsent } from "./RecordingConsent";
 import { Dialog } from "./Dialog";
+import { CAPTION_LANGUAGES } from "@/lib/languages";
 import { localRecordingSupported, saveRecording, useLocalRecorder, usesDrawnRecording } from "./LocalRecorder";
 
 export function RoomView({
@@ -79,7 +80,7 @@ export function RoomView({
   const meta = useRoomMeta();
   const api = useMeetingApi(meetingId, info.token);
   const tr = useTranslations("recording");
-  const [dialog, setDialog] = useState<"record" | "leave" | "captions" | "timer" | null>(null);
+  const [dialog, setDialog] = useState<"record" | "leave" | "captions" | "timer" | "translate" | null>(null);
   const [myRecordingId, setMyRecordingId] = useState<string | null>(null);
 
   // --- Extra in-meeting features ---
@@ -106,6 +107,25 @@ export function RoomView({
     },
     [meetingId, info.token, locale],
   );
+  // Each participant may read the captions in their own language (remembered on this device)
+  const [captionLang, setCaptionLang] = useState("");
+  useEffect(() => setCaptionLang(localStorage.getItem("hibur.captionLang") ?? ""), []);
+  const translateLine = useCallback(
+    async (text: string, to: string) => {
+      const res = await fetch(`/api/meetings/${meetingId}/translate`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${info.token}` },
+        body: JSON.stringify({ text, to }),
+      });
+      if (!res.ok) return "";
+      return ((await res.json()) as { text?: string }).text ?? "";
+    },
+    [meetingId, info.token],
+  );
+  const translation = useMemo(
+    () => (info.translation && captionLang ? { to: captionLang, translate: translateLine } : null),
+    [info.translation, captionLang, translateLine],
+  );
   const captions = useCaptions(
     !!meta.captions,
     locale,
@@ -113,6 +133,7 @@ export function RoomView({
       if (meta.notesId && !moves.inBreakout) void api("notes", { x: text });
     },
     info.serverCaptions ? speechUpload : null,
+    translation,
   );
   const [saveNotes, setSaveNotes] = useState(true);
   const moves = useBreakoutMoves({
@@ -401,6 +422,16 @@ export function RoomView({
             </button>
           )}
           <TimerBadge raw={meta.timer} canEdit={isMod} onEdit={() => setDialog("timer")} />
+          {info.e2eeKey && (
+            <span className="shrink-0 rounded-full bg-emerald-700 px-2 py-0.5 text-xs" title={tf("encryptedHint")} data-testid="e2ee-badge">
+              🔐 {tf("encrypted")}
+            </span>
+          )}
+          {meta.locked && (
+            <span className="shrink-0 rounded-full bg-amber-500 px-2 py-0.5 text-xs text-black" title={tf("lockedHint")} data-testid="locked-badge">
+              🔒 {tf("locked")}
+            </span>
+          )}
           {meta.captions && (
             <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-xs" data-testid="captions-on">
               CC
@@ -495,6 +526,7 @@ export function RoomView({
                 localIdentity={localParticipant.identity}
                 myRole={myRole}
                 waitingRoom={!!meta.waitingRoom}
+                locked={!!meta.locked}
                 hands={hands.map((p) => p.identity)}
                 onRename={async (name, identity) => {
                   const r = await api("rename", identity ? { name, identity } : { name });
@@ -614,6 +646,17 @@ export function RoomView({
                   onClick: () => setCaptionsHidden((v) => !v),
                   testId: "more-captions-view",
                 },
+                ...(info.translation
+                  ? [
+                      {
+                        label: captionLang ? tf("translateOn", { lang: CAPTION_LANGUAGES[captionLang] ?? captionLang }) : tf("translate"),
+                        icon: <MoreIcons.Languages size={18} />,
+                        onClick: () => setDialog("translate"),
+                        active: !!captionLang,
+                        testId: "more-translate",
+                      },
+                    ]
+                  : []),
               ]
             : []),
           ...(isMod || meta.breakout?.active || moves.inBreakout
@@ -632,6 +675,36 @@ export function RoomView({
       {moves.inviteDialog}
       {dialog === "timer" && (
         <TimerDialog api={api} running={!!meta.timer} onClose={() => setDialog(null)} onError={setToast} />
+      )}
+      {dialog === "translate" && (
+        <Dialog
+          title={tf("translateTitle")}
+          testId="translate-dialog"
+          actions={
+            <button className="btn-primary" onClick={() => setDialog(null)} data-testid="translate-done">
+              {tc("close")}
+            </button>
+          }
+        >
+          <p className="mb-3">{tf("translateText")}</p>
+          <select
+            className="input w-full text-slate-900"
+            value={captionLang}
+            onChange={(e) => {
+              setCaptionLang(e.target.value);
+              localStorage.setItem("hibur.captionLang", e.target.value);
+            }}
+            data-testid="translate-lang"
+          >
+            <option value="">{tf("translateOff")}</option>
+            {Object.entries(CAPTION_LANGUAGES).map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <p className="mt-3 text-xs text-slate-500">{tf("translatePrivacy")}</p>
+        </Dialog>
       )}
       {dialog === "captions" && (
         <Dialog

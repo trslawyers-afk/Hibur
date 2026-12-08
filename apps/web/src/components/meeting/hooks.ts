@@ -13,6 +13,8 @@ export interface RoomMetaClient {
   /** The host records on their own computer (no cloud storage) */
   recordingLocal?: boolean;
   waitingRoom?: boolean;
+  /** Locked by a host: nobody new can join (hosts still can) */
+  locked?: boolean;
   captions?: boolean;
   /** Captions are being saved as meeting notes */
   notesId?: string | null;

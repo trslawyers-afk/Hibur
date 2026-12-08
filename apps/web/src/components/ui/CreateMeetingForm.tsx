@@ -33,6 +33,7 @@ export function CreateMeetingForm({ defaultTitle }: { defaultTitle: string }) {
             title: f.get("title") || defaultTitle,
             password: f.get("password") || null,
             waitingRoom: f.get("waitingRoom") === "on",
+            e2ee: f.get("e2ee") === "on",
             scheduledAt,
             durationMinutes: Number(f.get("duration") || 60),
             recurrence: schedule ? recurrence : "none",
@@ -75,6 +76,10 @@ export function CreateMeetingForm({ defaultTitle }: { defaultTitle: string }) {
         <label className="flex items-center gap-2">
           <input type="checkbox" name="waitingRoom" data-testid="opt-waiting-room" />
           {t("waitingRoom")}
+        </label>
+        <label className="flex items-center gap-2" title={t("e2eeHint")}>
+          <input type="checkbox" name="e2ee" data-testid="opt-e2ee" />
+          {t("e2ee")}
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} data-testid="opt-schedule" />

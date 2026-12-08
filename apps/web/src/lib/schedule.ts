@@ -129,20 +129,27 @@ export interface IcsEvent {
   recurrence: Recurrence;
   recurrenceCount: number | null;
   organizerName?: string;
-  method?: "PUBLISH" | "REQUEST";
+  method?: "PUBLISH" | "REQUEST" | "CANCEL";
+  /** Reminders, in minutes before the start (default: 10 minutes) */
+  alarms?: number[];
+  /** The meeting was cancelled: calendars that have it remove it */
+  cancelled?: boolean;
 }
 
-export function buildIcs(ev: IcsEvent, now = new Date()): string {
+function alarmTrigger(min: number) {
+  const d = Math.floor(min / 1440);
+  const h = Math.floor((min % 1440) / 60);
+  const m = min % 60;
+  return `-P${d ? `${d}D` : ""}${h || m ? `T${h ? `${h}H` : ""}${m ? `${m}M` : ""}` : ""}`;
+}
+
+/** The VEVENT lines of one meeting (unfolded) */
+export function icsEventLines(ev: IcsEvent, now = new Date()): string[] {
   const rrule =
     ev.recurrence === "none"
       ? null
       : `RRULE:FREQ=${ev.recurrence.toUpperCase()}${ev.recurrenceCount ? `;COUNT=${ev.recurrenceCount}` : ""}`;
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Hibur//Meetings//HE",
-    "CALSCALE:GREGORIAN",
-    `METHOD:${ev.method ?? "PUBLISH"}`,
+  return [
     "BEGIN:VEVENT",
     `UID:${ev.uid}`,
     `DTSTAMP:${utcStamp(now)}`,
@@ -155,13 +162,43 @@ export function buildIcs(ev: IcsEvent, now = new Date()): string {
     `LOCATION:${icsEscape(ev.url)}`,
     `URL:${ev.url}`,
     ...(ev.organizerName ? [`ORGANIZER;CN=${icsEscape(ev.organizerName)}:mailto:no-reply@hibur.local`] : []),
-    "BEGIN:VALARM",
-    "TRIGGER:-PT10M",
-    "ACTION:DISPLAY",
-    `DESCRIPTION:${icsEscape(ev.title)}`,
-    "END:VALARM",
+    ...(ev.cancelled ? ["STATUS:CANCELLED", "SEQUENCE:1"] : []),
+    ...(ev.cancelled
+      ? []
+      : (ev.alarms ?? [10]).flatMap((min) => [
+          "BEGIN:VALARM",
+          `TRIGGER:${alarmTrigger(min)}`,
+          "ACTION:DISPLAY",
+          `DESCRIPTION:${icsEscape(ev.title)}`,
+          "END:VALARM",
+        ])),
     "END:VEVENT",
+  ];
+}
+
+function calendar(method: string, body: string[], extra: string[] = []) {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Hibur//Meetings//HE",
+    "CALSCALE:GREGORIAN",
+    `METHOD:${method}`,
+    ...extra,
+    ...body,
     "END:VCALENDAR",
   ];
   return lines.map(foldLine).join("\r\n") + "\r\n";
+}
+
+export function buildIcs(ev: IcsEvent, now = new Date()): string {
+  return calendar(ev.method ?? (ev.cancelled ? "CANCEL" : "PUBLISH"), icsEventLines(ev, now));
+}
+
+/** A whole calendar (subscription feed) with many meetings */
+export function buildCalendarFeed(name: string, events: IcsEvent[], now = new Date()): string {
+  return calendar(
+    "PUBLISH",
+    events.flatMap((e) => icsEventLines(e, now)),
+    [`X-WR-CALNAME:${icsEscape(name)}`, "X-PUBLISHED-TTL:PT1H", "REFRESH-INTERVAL;VALUE=DURATION:PT1H"],
+  );
 }

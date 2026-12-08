@@ -13,6 +13,7 @@ export function ParticipantsPanel(props: {
   localIdentity: string;
   myRole: "host" | "cohost" | "participant";
   waitingRoom: boolean;
+  locked?: boolean;
   /** Identities with a raised hand, oldest first */
   hands: string[];
   onLowerHand: (identity: string) => void;
@@ -55,6 +56,15 @@ export function ParticipantsPanel(props: {
               data-testid="waiting-room-toggle"
             />
             {th("waitingRoom")}
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={!!props.locked}
+              onChange={(e) => act({ action: "set_locked", enabled: e.target.checked })}
+              data-testid="lock-toggle"
+            />
+            {th("lockMeeting")}
           </label>
         </div>
       )}

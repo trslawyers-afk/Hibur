@@ -66,6 +66,8 @@ export interface RoomMeta {
   /** The host records on their own computer (no cloud storage) */
   recordingLocal?: boolean;
   waitingRoom?: boolean;
+  /** Locked by a host: nobody new can join (hosts still can) */
+  locked?: boolean;
   /** Live captions are on for everyone */
   captions?: boolean;
   /** Captions are being saved into these meeting notes (main room only) */

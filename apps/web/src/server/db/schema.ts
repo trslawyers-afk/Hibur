@@ -12,6 +12,14 @@ export const users = pgTable("users", {
   brandColor: text("brand_color"),
   /** Small logo as a data: URL (PNG/JPEG/WebP, max ~200KB) */
   brandLogo: text("brand_logo"),
+  /** Public booking page address: /book/<slug> (null = no booking page) */
+  bookingSlug: text("booking_slug").unique(),
+  /** When clients may book (see BookingSettings in src/lib/booking.ts) */
+  bookingSettings: jsonb("booking_settings").$type<Record<string, unknown>>(),
+  /** The secret iCal address of the user's own calendar (Google / Outlook): its busy times are not offered */
+  calendarIcsUrl: text("calendar_ics_url"),
+  /** Secret token of this user's meetings feed (/api/calendar/<token>.ics) */
+  calendarFeedToken: text("calendar_feed_token").unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -42,6 +50,10 @@ export const meetings = pgTable(
     endsAt: timestamp("ends_at", { withTimezone: true }),
     /** Emails (lower case) of signed-in users who become co-hosts as soon as they join */
     cohostEmails: jsonb("cohost_emails").$type<string[]>().notNull().default([]),
+    /** End-to-end encryption: video and sound are encrypted with this meeting's key */
+    e2ee: boolean("e2ee").notNull().default(false),
+    /** Random key (base64url), handed only to admitted participants */
+    e2eeKey: text("e2ee_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("meetings_owner_idx").on(t.ownerId), index("meetings_ends_at_idx").on(t.endsAt)],
@@ -274,3 +286,33 @@ export const meetingNotes = pgTable(
 export type User = typeof users.$inferSelect;
 export type Recording = typeof recordings.$inferSelect;
 export type Meeting = typeof meetings.$inferSelect;
+
+/** Meetings that clients booked on the owner's booking page */
+export const bookings = pgTable(
+  "bookings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    meetingId: text("meeting_id")
+      .notNull()
+      .references(() => meetings.id, { onDelete: "cascade" }),
+    clientName: text("client_name").notNull(),
+    clientEmail: text("client_email").notNull(),
+    clientPhone: text("client_phone"),
+    note: text("note"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    durationMinutes: integer("duration_minutes").notNull(),
+    /** "booked" | "cancelled" */
+    status: text("status").notNull().default("booked"),
+    /** sha256 of the client's cancel link secret */
+    cancelHash: text("cancel_hash").notNull(),
+    reminderDaySentAt: timestamp("reminder_day_sent_at", { withTimezone: true }),
+    reminderHourSentAt: timestamp("reminder_hour_sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("bookings_owner_starts_idx").on(t.ownerId, t.startsAt), index("bookings_starts_idx").on(t.startsAt)],
+);
+
+export type Booking = typeof bookings.$inferSelect;

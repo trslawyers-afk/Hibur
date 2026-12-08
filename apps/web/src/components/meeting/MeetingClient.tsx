@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { LiveKitRoom } from "@livekit/components-react";
 import "@livekit/components-styles";
@@ -10,6 +10,7 @@ import { RoomView } from "./RoomView";
 import { Link } from "@/i18n/navigation";
 import { resolveLivekitUrl } from "@/lib/livekit-url";
 import { BrandingContext, brandStyle, type MeetingBranding } from "./branding-context";
+import { useEncryptedRoom } from "./useEncryptedRoom";
 
 export interface JoinInfo {
   token: string;
@@ -21,6 +22,9 @@ export interface JoinInfo {
   /** False when the server has no recording storage (free hosted setup) */
   recordingAvailable?: boolean;
   serverCaptions?: boolean;
+  translation?: boolean;
+  /** Set when the meeting is end-to-end encrypted */
+  e2eeKey?: string | null;
   /** Set while I am in a breakout room */
   breakout?: { id: string; name: string } | null;
 }
@@ -113,11 +117,58 @@ function MeetingPhases(props: { meetingId: string; title: string; needsPassword:
     );
   }
 
+  return (
+    <InRoom
+      phase={phase}
+      roomOptions={roomOptions}
+      meetingId={props.meetingId}
+      activeToken={activeToken}
+      switching={switching}
+      setPhase={setPhase}
+      backToMain={backToMain}
+    />
+  );
+}
+
+function InRoom({
+  phase,
+  roomOptions,
+  meetingId,
+  activeToken,
+  switching,
+  setPhase,
+  backToMain,
+}: {
+  phase: Extract<Phase, { kind: "room" }>;
+  roomOptions: RoomOptions;
+  meetingId: string;
+  activeToken: RefObject<string | null>;
+  switching: RefObject<boolean>;
+  setPhase: (p: Phase) => void;
+  backToMain: (from: JoinInfo) => Promise<void>;
+}) {
+  const t = useTranslations("room");
   const { info, choices } = phase;
   activeToken.current = info.token;
+  const encrypted = useEncryptedRoom(info.e2eeKey, roomOptions, info.token);
+  if (info.e2eeKey && encrypted === "unsupported") {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-4 text-center" data-testid="e2ee-unsupported">
+        <h1 className="text-2xl font-bold">{t("e2eeUnsupportedTitle")}</h1>
+        <p className="max-w-md text-slate-600">{t("e2eeUnsupported")}</p>
+        <Link href="/" className="btn-primary">
+          {t("home")}
+        </Link>
+      </main>
+    );
+  }
+  if (info.e2eeKey && !encrypted) {
+    return <main className="flex min-h-dvh items-center justify-center text-slate-500">{t("connecting")}</main>;
+  }
   return (
     <LiveKitRoom
       key={info.token}
+      room={encrypted && encrypted !== "unsupported" ? encrypted : undefined}
       serverUrl={resolveLivekitUrl(info.serverUrl, window.location)}
       token={info.token}
       connect
@@ -147,7 +198,7 @@ function MeetingPhases(props: { meetingId: string; title: string; needsPassword:
       }}
     >
       <RoomView
-        meetingId={props.meetingId}
+        meetingId={meetingId}
         info={info}
         onSwitch={(next, media) => {
           switching.current = true;

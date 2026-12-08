@@ -29,6 +29,12 @@ export async function registerNode() {
     .then(() => console.log("✓ storage ready"))
     .catch((e) => console.warn("storage not ready (recording will fail until it is):", e?.message ?? e));
 
+  // Reminder emails for meetings clients booked (a day and an hour before)
+  const { sendBookingReminders } = await import("@/server/booking");
+  setInterval(() => {
+    sendBookingReminders().catch((e) => console.error("booking reminders failed", e));
+  }, 5 * 60_000);
+
   // Meeting notes: summarize and email notes of meetings that went quiet
   const { finalizeStaleNotes, applyNotesRetention } = await import("@/server/notes");
   setInterval(() => {

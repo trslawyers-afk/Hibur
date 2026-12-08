@@ -36,6 +36,13 @@
       "when": 1796717366689,
       "tag": "0004_stage5_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796732263524,
+      "tag": "0005_stage6_booking_e2ee",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,7 @@ const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("make_cohost"), identity: z.string().max(100) }),
   z.object({ action: z.literal("remove_cohost"), identity: z.string().max(100) }),
   z.object({ action: z.literal("set_waiting_room"), enabled: z.boolean() }),
+  z.object({ action: z.literal("set_locked"), enabled: z.boolean() }),
   z.object({ action: z.literal("set_captions"), enabled: z.boolean(), save: z.boolean().optional() }),
   z.object({
     action: z.literal("set_timer"),

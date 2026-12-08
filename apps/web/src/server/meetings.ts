@@ -5,15 +5,18 @@ import type { Meeting, User } from "@/server/db/schema";
 import { generateMeetingId } from "@/lib/ids";
 import { computeEndsAt, decideJoin, limitsForPlan } from "@/lib/limits";
 import { hashPassword, verifyPassword } from "@/server/password";
-import { createJoinToken, deleteBreakoutRooms, livekitConfigured, roomService, type Role } from "@/server/livekit";
+import { createJoinToken, deleteBreakoutRooms, getRoomMeta, livekitConfigured, roomService, type Role } from "@/server/livekit";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { env } from "@/server/env";
 import { sttConfigured } from "@/server/stt";
+import { translationConfigured } from "@/server/translate";
 
 export interface MeetingInput {
   title: string;
   password?: string | null;
   waitingRoom?: boolean;
+  /** End-to-end encrypted video and sound */
+  e2ee?: boolean;
   scheduledAt?: Date | null;
   durationMinutes?: number;
   recurrence?: "none" | "daily" | "weekly" | "monthly";
@@ -33,6 +36,8 @@ export async function createMeeting(owner: User, input: MeetingInput) {
       title: input.title,
       passwordHash: input.password ? await hashPassword(input.password) : null,
       waitingRoom: input.waitingRoom ?? false,
+      e2ee: !!input.e2ee,
+      e2eeKey: input.e2ee ? newE2eeKey() : null,
       scheduledAt: input.scheduledAt ?? null,
       durationMinutes: input.durationMinutes ?? 60,
       recurrence: input.recurrence ?? "none",
@@ -42,6 +47,11 @@ export async function createMeeting(owner: User, input: MeetingInput) {
     })
     .returning();
   return m;
+}
+
+/** A fresh random key for an end-to-end encrypted meeting */
+export function newE2eeKey() {
+  return randomBytes(32).toString("base64url");
 }
 
 export async function getMeeting(id: string) {
@@ -63,7 +73,8 @@ export type JoinError =
   | "meeting_time_over"
   | "livekit_unavailable"
   | "denied"
-  | "expired";
+  | "expired"
+  | "locked";
 
 export interface JoinInfo {
   token: string;
@@ -73,8 +84,12 @@ export interface JoinInfo {
   endsAt: string | null;
   title: string;
   recordingAvailable: boolean;
+  /** End-to-end encryption key of this meeting (only when it is encrypted) */
+  e2eeKey?: string | null;
   /** Phones can get captions through the server's speech-to-text */
   serverCaptions: boolean;
+  /** Captions can be translated into each viewer's language */
+  translation: boolean;
 }
 
 export type JoinResult =
@@ -113,6 +128,12 @@ export async function joinMeeting(opts: {
       });
       if (co) role = "cohost";
     }
+  }
+
+  // A locked meeting takes no one new, except its hosts
+  if (role === "participant") {
+    const live = await getRoomMeta(meeting.id).catch(() => null);
+    if (live?.locked) return { ok: false, error: "locked" };
   }
 
   // Waiting room: ordinary participants wait for a host/co-host to admit them.
@@ -185,8 +206,11 @@ async function admit(opts: { meeting: Meeting; owner: User; displayName: string;
     role: opts.role,
     endsAt: endsAt?.toISOString() ?? null,
     title: meeting.title,
-    recordingAvailable: env.STORAGE_PROVIDER !== "none",
+    // The cloud recorder cannot see an encrypted meeting: the host records on their own device
+    recordingAvailable: env.STORAGE_PROVIDER !== "none" && !meeting.e2ee,
+    e2eeKey: meeting.e2ee ? meeting.e2eeKey : null,
     serverCaptions: sttConfigured(),
+    translation: translationConfigured(),
   };
 }
 

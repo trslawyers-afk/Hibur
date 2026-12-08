@@ -21,6 +21,7 @@ export type ModerationAction =
   | { action: "make_cohost"; identity: string }
   | { action: "remove_cohost"; identity: string }
   | { action: "set_waiting_room"; enabled: boolean }
+  | { action: "set_locked"; enabled: boolean }
   | { action: "set_captions"; enabled: boolean; save?: boolean }
   | { action: "set_timer"; timer: TimerRequest }
   | { action: "end_meeting" };
@@ -93,6 +94,9 @@ export async function moderate(room: string, actor: AuthedParticipant, a: Modera
       }
       break;
     }
+    case "set_locked":
+      await patchRoomMeta(room, { locked: a.enabled });
+      break;
     case "set_waiting_room":
       await db.update(schema.meetings).set({ waitingRoom: a.enabled }).where(eq(schema.meetings.id, room));
       await patchRoomMeta(room, { waitingRoom: a.enabled });

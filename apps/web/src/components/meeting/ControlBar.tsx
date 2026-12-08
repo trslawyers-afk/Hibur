@@ -26,6 +26,7 @@ import {
   MessageCircleQuestionMark as MessageCircleQuestion,
   Timer,
   PictureInPicture2,
+  Languages,
   Users,
   Video,
   VideoOff,
@@ -312,4 +313,4 @@ export function ControlBar(props: {
   );
 }
 
-export const MoreIcons = { Captions, ImageIcon, Split, AudioLines, MessageCircleQuestion, Timer, PictureInPicture2 };
+export const MoreIcons = { Captions, ImageIcon, Split, AudioLines, MessageCircleQuestion, Timer, PictureInPicture2, Languages };

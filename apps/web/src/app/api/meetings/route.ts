@@ -13,6 +13,7 @@ const Body = z.object({
   title: z.string().trim().min(1).max(120),
   password: z.string().max(100).optional().nullable(),
   waitingRoom: z.boolean().optional(),
+  e2ee: z.boolean().optional(),
   scheduledAt: z.string().datetime({ offset: true }).optional().nullable(),
   durationMinutes: z.number().int().min(5).max(24 * 60).optional(),
   recurrence: z.enum(["none", "daily", "weekly", "monthly"]).optional(),

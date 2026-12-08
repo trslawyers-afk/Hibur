@@ -2,6 +2,7 @@ import { meetingSettings } from "@hibur/config";
 import { audit } from "@/server/audit";
 import { env } from "@/server/env";
 import { sttConfigured } from "@/server/stt";
+import { translationConfigured } from "@/server/translate";
 import { getMeetingWithOwner, type JoinInfo } from "@/server/meetings";
 import { limitsForPlan } from "@/lib/limits";
 import {
@@ -13,6 +14,12 @@ import {
   roomService,
 } from "@/server/livekit";
 import { breakoutRoomName, cleanAssignments, MAX_BREAKOUT_ROOMS, type BreakoutRoomDef } from "@/lib/breakout";
+
+/** Breakout rooms use the main meeting's encryption key */
+async function e2eeKeyOf(meetingId: string): Promise<string | null> {
+  const found = await getMeetingWithOwner(meetingId);
+  return found?.meeting.e2ee ? found.meeting.e2eeKey : null;
+}
 
 export type BreakoutError = "forbidden" | "not_active" | "not_assigned" | "ended" | "invalid";
 
@@ -138,6 +145,8 @@ export async function joinBreakout(
     title: `${def.name} · ${main.title ?? ""}`,
     recordingAvailable: false,
     serverCaptions: sttConfigured(),
+    translation: translationConfigured(),
+    e2eeKey: await e2eeKeyOf(meetingId),
     breakout: { id: def.id, name: def.name },
   };
 }
@@ -156,6 +165,8 @@ export async function returnToMain(meetingId: string, actor: AuthedParticipant):
     title: main.title ?? "",
     recordingAvailable: env.STORAGE_PROVIDER !== "none",
     serverCaptions: sttConfigured(),
+    translation: translationConfigured(),
+    e2eeKey: await e2eeKeyOf(meetingId),
     breakout: null,
   };
 }

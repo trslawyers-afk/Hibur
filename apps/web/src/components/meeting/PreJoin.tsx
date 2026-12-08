@@ -78,7 +78,7 @@ export function PreJoin(props: {
     if (!res) return setError(t("errors.livekit_unavailable"));
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const key = ["not_found", "bad_password", "meeting_full", "meeting_time_over", "livekit_unavailable", "rate_limited", "invalid", "denied", "expired"].includes(
+      const key = ["not_found", "bad_password", "meeting_full", "meeting_time_over", "livekit_unavailable", "rate_limited", "invalid", "denied", "expired", "locked"].includes(
         data.error,
       )
         ? data.error

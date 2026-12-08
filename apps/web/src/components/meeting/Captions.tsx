@@ -137,6 +137,15 @@ interface CaptionLine {
   name: string;
   text: string;
   at: number;
+  seq: number;
+  /** Shown in my chosen language */
+  translated?: boolean;
+}
+
+/** Reads other people's finished caption lines in my language */
+export interface CaptionTranslation {
+  to: string;
+  translate: (text: string, to: string) => Promise<string>;
 }
 
 const MAX_CAPTION = 300;
@@ -146,7 +155,13 @@ const SHOW_FOR_MS = 7_000;
  * Live captions. When the host turns them on, every participant's own browser turns their speech
  * into text (only while their microphone is on) and shares the text with the others.
  */
-export function useCaptions(enabled: boolean, locale: string, onFinal?: (text: string) => void, upload?: SpeechUpload | null) {
+export function useCaptions(
+  enabled: boolean,
+  locale: string,
+  onFinal?: (text: string) => void,
+  upload?: SpeechUpload | null,
+  translation?: CaptionTranslation | null,
+) {
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
   const send = useSend(TOPIC.caption);
   const [lines, setLines] = useState<Record<string, CaptionLine>>({});
@@ -160,12 +175,33 @@ export function useCaptions(enabled: boolean, locale: string, onFinal?: (text: s
   /** The browser's own speech recognition failed: use the server instead */
   const [browserFailed, setBrowserFailed] = useState(false);
 
+  const seqRef = useRef(0);
+  const translationRef = useRef(translation);
+  translationRef.current = translation;
+
   function show(identity: string, name: string, text: string) {
-    setLines((l) => ({ ...l, [identity]: { identity, name, text: text.slice(-MAX_CAPTION), at: Date.now() } }));
+    const seq = ++seqRef.current;
+    setLines((l) => ({ ...l, [identity]: { identity, name, text: text.slice(-MAX_CAPTION), at: Date.now(), seq } }));
+    return seq;
   }
 
-  useBus<{ x: string }>(TOPIC.caption, (msg, from) => {
-    if (enabled && typeof msg.x === "string") show(from.identity, from.name || from.identity, msg.x);
+  useBus<{ x: string; f?: number }>(TOPIC.caption, (msg, from) => {
+    if (!enabled || typeof msg.x !== "string") return;
+    const seq = show(from.identity, from.name || from.identity, msg.x);
+    // A finished line: replace it with its translation (unless a newer line came meanwhile)
+    const tr = translationRef.current;
+    if (msg.f && tr) {
+      tr.translate(msg.x, tr.to)
+        .then((text) => {
+          if (!text) return;
+          setLines((l) => {
+            const cur = l[from.identity];
+            if (!cur || cur.seq !== seq) return l;
+            return { ...l, [from.identity]: { ...cur, text: text.slice(-MAX_CAPTION), translated: true, at: Date.now() } };
+          });
+        })
+        .catch(() => undefined);
+    }
   });
 
   // Old lines fade out
@@ -201,7 +237,7 @@ export function useCaptions(enabled: boolean, locale: string, onFinal?: (text: s
           const text = (await uploadRef.current?.(wav).catch(() => ""))?.trim();
           if (!text) return;
           show(localParticipant.identity, localParticipant.name || "", text);
-          void send({ x: text.slice(-MAX_CAPTION) }, { lossy: false });
+          void send({ x: text.slice(-MAX_CAPTION), f: 1 }, { lossy: false });
           finalCb.current?.(text);
         });
       });
@@ -229,7 +265,7 @@ export function useCaptions(enabled: boolean, locale: string, onFinal?: (text: s
       // Interim guesses are sent at most 3 times a second and may be dropped; final text always arrives
       if (final || Date.now() - lastInterim.current > 300) {
         lastInterim.current = Date.now();
-        void send({ x: text.slice(-MAX_CAPTION) }, { lossy: !final });
+        void send({ x: text.slice(-MAX_CAPTION), ...(final ? { f: 1 } : {}) }, { lossy: !final });
       }
       if (final) finalCb.current?.(text);
     };
@@ -268,8 +304,9 @@ export function CaptionsOverlay({ lines }: { lines: CaptionLine[] }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex flex-col items-center gap-1 px-4" aria-live="polite" data-testid="captions">
       {lines.slice(-3).map((l) => (
-        <p key={l.identity} className="max-w-3xl rounded-lg bg-black/75 px-3 py-1.5 text-center text-base text-white">
+        <p key={l.identity} className="max-w-3xl rounded-lg bg-black/75 px-3 py-1.5 text-center text-base text-white" dir="auto" data-translated={l.translated ? "1" : undefined}>
           <span className="font-semibold text-amber-300">{l.name}: </span>
+          {l.translated && <span aria-hidden>🌐 </span>}
           {l.text}
         </p>
       ))}

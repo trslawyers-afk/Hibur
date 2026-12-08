@@ -33,7 +33,8 @@ export async function startRecording(
   const found = await getMeetingWithOwner(meetingId);
   if (!found) return { error: "not_found" };
   if (!limitsForPlan(found.owner.plan).recording) return { error: "plan_forbids" };
-  if (env.STORAGE_PROVIDER === "none") return startLocalRecording(meetingId, found.owner.id, actor);
+  // No cloud storage, or an encrypted meeting the cloud recorder cannot see: record on the host's device
+  if (env.STORAGE_PROVIDER === "none" || found.meeting.e2ee) return startLocalRecording(meetingId, found.owner.id, actor);
   const active = await db.query.recordings.findFirst({
     where: and(eq(schema.recordings.meetingId, meetingId), eq(schema.recordings.status, "recording")),
   });
