@@ -319,7 +319,7 @@ export function RoomView({
   const warn = left !== null && left <= meetingSettings.warnBeforeEndMinutes;
 
   return (
-    <div className="flex h-dvh flex-col bg-slate-900 text-white">
+    <div className="flex h-dvh flex-col bg-slate-900 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-white">
       <header className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
         <div className="flex min-w-0 items-center gap-3">
           <BrandLogo className="h-7 max-w-28 shrink-0 rounded bg-white object-contain p-0.5" />

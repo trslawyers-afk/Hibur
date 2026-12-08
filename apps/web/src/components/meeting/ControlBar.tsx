@@ -42,6 +42,8 @@ export interface MoreItem {
   active?: boolean;
   badge?: number;
   testId: string;
+  /** Shown in this menu only on phones (on wider screens it has its own button) */
+  mobileOnly?: boolean;
 }
 
 function CtrlButton(props: {
@@ -52,6 +54,8 @@ function CtrlButton(props: {
   badge?: number;
   children: React.ReactNode;
   testId?: string;
+  /** Phones show only the main buttons; this one moves into "More" there */
+  desktopOnly?: boolean;
 }) {
   return (
     <button
@@ -60,7 +64,7 @@ function CtrlButton(props: {
       title={props.label}
       aria-label={props.label}
       data-testid={props.testId}
-      className={`relative flex min-w-16 flex-col items-center gap-1 rounded-xl px-3 py-2 text-xs transition ${
+      className={`relative ${props.desktopOnly ? "hidden sm:flex" : "flex"} min-w-11 flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs transition sm:min-w-16 sm:px-3 ${
         props.danger ? "bg-red-600 text-white hover:bg-red-500" : props.active ? "bg-white/20 text-white" : "text-slate-200 hover:bg-white/10"
       }`}
     >
@@ -105,6 +109,50 @@ export function ControlBar(props: {
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant();
   const [busy, setBusy] = useState(false);
 
+  // On phones these live in the "More" menu instead of the bar
+  const phoneItems: MoreItem[] = [
+    {
+      label: t("whiteboard"),
+      icon: <PencilLine size={18} />,
+      onClick: props.onWhiteboard,
+      active: props.whiteboardOpen,
+      badge: props.whiteboardUnseen && !props.whiteboardOpen ? 1 : 0,
+      testId: "more-whiteboard",
+      mobileOnly: true,
+    },
+    {
+      label: t("polls"),
+      icon: <BarChart3 size={18} />,
+      onClick: () => togglePanel("polls"),
+      active: props.panel === "polls",
+      badge: props.panel === "polls" ? 0 : props.pollsUnseen,
+      testId: "more-polls",
+      mobileOnly: true,
+    },
+    {
+      label: props.layout === "gallery" ? t("speaker") : t("gallery"),
+      icon: props.layout === "gallery" ? <UserRound size={18} /> : <LayoutGrid size={18} />,
+      onClick: () => props.onLayout(props.layout === "gallery" ? "speaker" : "gallery"),
+      testId: "more-layout",
+      mobileOnly: true,
+    },
+    ...(props.canRecord
+      ? [
+          {
+            label: props.recording ? t("stopRecording") : t("record"),
+            icon: <Circle size={18} className={props.recording ? "fill-red-500 text-red-500" : ""} />,
+            onClick: props.onRecord,
+            active: props.recording,
+            testId: "more-record",
+            mobileOnly: true,
+          },
+        ]
+      : []),
+  ];
+  const menuItems = [...phoneItems, ...props.more];
+  const desktopBadge = props.more.reduce((n, m) => n + (m.badge ?? 0), 0);
+  const phoneBadge = desktopBadge + phoneItems.reduce((n, m) => n + (m.badge ?? 0), 0);
+
   async function safe(fn: () => Promise<unknown>, errMsg?: string) {
     if (busy) return;
     setBusy(true);
@@ -119,7 +167,7 @@ export function ControlBar(props: {
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-1 bg-slate-950/90 px-2 py-2">
+    <div className="relative flex flex-wrap items-center justify-center gap-0.5 bg-slate-950/90 px-1 py-1.5 sm:gap-1 sm:px-2 sm:py-2">
       <CtrlButton
         label={isMicrophoneEnabled ? t("muteMic") : t("unmuteMic")}
         onClick={() => safe(() => localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled))}
@@ -165,7 +213,7 @@ export function ControlBar(props: {
       >
         <Users size={20} />
       </CtrlButton>
-      <div className="relative">
+      <div className="sm:relative">
         <CtrlButton label={t("react")} onClick={() => setPicker((v) => !v)} active={picker || props.handRaised} testId="toggle-reactions">
           {props.handRaised ? <Hand size={20} className="text-amber-300" /> : <SmilePlus size={20} />}
         </CtrlButton>
@@ -186,6 +234,7 @@ export function ControlBar(props: {
         active={props.whiteboardOpen}
         badge={props.whiteboardUnseen && !props.whiteboardOpen ? 1 : 0}
         testId="toggle-whiteboard"
+          desktopOnly
       >
         <PencilLine size={20} />
       </CtrlButton>
@@ -195,6 +244,7 @@ export function ControlBar(props: {
         active={props.panel === "polls"}
         badge={props.panel === "polls" ? 0 : props.pollsUnseen}
         testId="toggle-polls"
+          desktopOnly
       >
         <BarChart3 size={20} />
       </CtrlButton>
@@ -202,6 +252,7 @@ export function ControlBar(props: {
         label={props.layout === "gallery" ? t("speaker") : t("gallery")}
         onClick={() => props.onLayout(props.layout === "gallery" ? "speaker" : "gallery")}
         testId="toggle-layout"
+          desktopOnly
       >
         {props.layout === "gallery" ? <UserRound size={20} /> : <LayoutGrid size={20} />}
       </CtrlButton>
@@ -211,27 +262,35 @@ export function ControlBar(props: {
           onClick={props.onRecord}
           active={props.recording}
           testId="toggle-record"
+          desktopOnly
         >
           <Circle size={20} className={props.recording ? "fill-red-500 text-red-500" : ""} />
         </CtrlButton>
       )}
-      <div className="relative">
+      {/* On phones the menu spans the screen width (anchored to the bar), elsewhere it opens above the button */}
+      <div className="sm:relative">
         <CtrlButton
           label={t("more")}
           onClick={() => setMoreOpen((v) => !v)}
           active={moreOpen}
-          badge={moreOpen ? 0 : props.more.reduce((n, m) => n + (m.badge ?? 0), 0)}
+          badge={moreOpen ? 0 : desktopBadge}
           testId="toggle-more"
         >
           <Ellipsis size={20} />
+          {!moreOpen && phoneBadge > desktopBadge && (
+            <span className="absolute -top-1 end-1 h-2.5 w-2.5 rounded-full bg-red-500 sm:hidden" aria-hidden />
+          )}
         </CtrlButton>
         {moreOpen && (
-          <div className="absolute bottom-full end-0 z-30 mb-2 w-56 overflow-hidden rounded-xl bg-slate-800 py-1 shadow-xl" data-testid="more-menu">
-            {props.more.map((m) => (
+          <div
+            className="absolute inset-x-2 bottom-full z-30 mb-2 max-h-[70dvh] overflow-y-auto rounded-xl bg-slate-800 py-1 shadow-xl sm:inset-x-auto sm:end-0 sm:w-60"
+            data-testid="more-menu"
+          >
+            {menuItems.map((m) => (
               <button
                 key={m.testId}
                 type="button"
-                className={`flex w-full items-center gap-3 px-4 py-2.5 text-start text-sm hover:bg-white/10 ${m.active ? "text-amber-300" : ""}`}
+                className={`${m.mobileOnly ? "flex sm:hidden" : "flex"} w-full items-center gap-3 px-4 py-3 text-start text-sm hover:bg-white/10 sm:py-2.5 ${m.active ? "text-amber-300" : ""}`}
                 onClick={() => {
                   setMoreOpen(false);
                   m.onClick();

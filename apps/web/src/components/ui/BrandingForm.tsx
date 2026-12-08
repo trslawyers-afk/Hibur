@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { checkBrandColor } from "@/lib/branding";
 
-const SUGGESTED = ["#0f766e", "#1d4ed8", "#7c3aed", "#be123c", "#b45309", "#15803d", "#0f172a"];
+const SUGGESTED = ["#0f365f", "#0f766e", "#1d4ed8", "#7c3aed", "#be123c", "#b45309", "#15803d", "#0f172a"];
 
 /** Shrinks the logo to at most 400x160 so it stays small */
 async function toLogoDataUrl(file: File): Promise<string> {

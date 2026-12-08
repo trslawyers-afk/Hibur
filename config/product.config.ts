@@ -12,7 +12,7 @@ export const product = {
   /** שם בעברית (אם רוצים שונה מהאנגלית) */
   nameHe: "חיבור",
   /** צבע מותג ראשי (מוזן ל-Tailwind כמשתנה CSS) */
-  brandColor: "#0f766e",
+  brandColor: "#0f365f",
   /** כתובת מייל לתמיכה (מוצג בממשק ובמדיניות הפרטיות) */
   supportEmail: "support@example.com",
 } as const;

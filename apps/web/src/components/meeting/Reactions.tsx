@@ -92,7 +92,7 @@ export function ReactionPicker(props: {
   const t = useTranslations("room");
   return (
     <div
-      className="absolute bottom-full left-1/2 z-30 mb-2 flex -translate-x-1/2 items-center gap-1 rounded-2xl bg-slate-800 p-2 shadow-xl"
+      className="absolute inset-x-2 bottom-full z-30 mb-2 flex flex-wrap items-center justify-center gap-1 rounded-2xl bg-slate-800 p-2 shadow-xl sm:inset-x-auto sm:left-1/2 sm:flex-nowrap sm:-translate-x-1/2"
       data-testid="reaction-picker"
     >
       {REACTIONS.map((e) => (

@@ -21,6 +21,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: product.brandColor,
+  width: "device-width",
+  initialScale: 1,
+  // Draw edge to edge in the installed app; padding keeps content clear of the notch
+  viewportFit: "cover",
 };
 
 export function generateStaticParams() {

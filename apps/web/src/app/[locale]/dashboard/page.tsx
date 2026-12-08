@@ -29,14 +29,18 @@ export default async function DashboardPage({ params }: PageProps<"/[locale]/das
       <main className="mx-auto max-w-5xl px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-bold">{t("title")}</h1>
-          <div className="flex items-center gap-3 text-sm">
-            <Link href="/dashboard/recordings" className="text-brand underline">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Link href="/dashboard/recordings" className="whitespace-nowrap rounded-full border border-slate-300 bg-white px-3 py-1 text-brand hover:bg-slate-100">
               {t("recordings")}
             </Link>
-            <Link href="/dashboard/notes" className="text-brand underline" data-testid="nav-notes">
+            <Link
+              href="/dashboard/notes"
+              className="whitespace-nowrap rounded-full border border-slate-300 bg-white px-3 py-1 text-brand hover:bg-slate-100"
+              data-testid="nav-notes"
+            >
               {t("notes")}
             </Link>
-            <Link href="/settings/billing" className="rounded-full bg-slate-200 px-3 py-1" data-testid="plan-badge">
+            <Link href="/settings/billing" className="whitespace-nowrap rounded-full bg-slate-200 px-3 py-1" data-testid="plan-badge">
               {t("plan", { plan: user.plan === "pro" ? t("planPro") : t("planFree") })}
             </Link>
           </div>

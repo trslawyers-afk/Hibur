@@ -6,6 +6,7 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
 import { LogoutButton } from "./LogoutButton";
 import { AppServerSwitch } from "./AppServerSwitch";
 import { InstallAppButton } from "./Pwa";
+import { MobileMenu } from "./MobileMenu";
 import { getLocale } from "next-intl/server";
 
 export async function Header() {
@@ -13,7 +14,7 @@ export async function Header() {
   const user = await getCurrentUser();
   const locale = await getLocale();
   return (
-    <header className="border-b border-slate-200 bg-white">
+    <header className="relative border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
         <Link href="/" className="flex shrink-0 items-center gap-2 text-xl font-bold text-brand" aria-label={locale === "he" ? product.nameHe : product.name}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -21,7 +22,7 @@ export async function Header() {
           {/* On phones the logo alone is enough: the name would crowd the menu */}
           <span className="hidden sm:inline">{locale === "he" ? product.nameHe : product.name}</span>
         </Link>
-        <nav className="flex items-center gap-3 text-sm">
+        <MobileMenu openLabel={t("menu")} closeLabel={t("close")}>
           <Link href="/pricing" className="hover:text-brand">
             {t("pricing")}
           </Link>
@@ -36,7 +37,7 @@ export async function Header() {
               <Link href="/settings/privacy" className="hover:text-brand" data-testid="nav-privacy">
                 {t("privacy")}
               </Link>
-              <span className="hidden text-slate-500 sm:inline">{user.name}</span>
+              <span className="hidden text-slate-500 lg:inline">{user.name}</span>
               <LogoutButton label={t("logout")} />
             </>
           ) : (
@@ -44,7 +45,7 @@ export async function Header() {
               <Link href="/login" className="hover:text-brand">
                 {t("login")}
               </Link>
-              <Link href="/register" className="btn-primary py-1.5">
+              <Link href="/register" className="btn-primary py-1.5 text-center">
                 {t("register")}
               </Link>
             </>
@@ -57,7 +58,7 @@ export async function Header() {
           />
           <AppServerSwitch label={t("changeServer")} />
           <LanguageSwitcher />
-        </nav>
+        </MobileMenu>
       </div>
     </header>
   );

@@ -21,7 +21,8 @@
     "installApp": "Install app",
     "installIosTitle": "Install on iPhone / iPad",
     "installIosSteps": "Tap the Share button {share} in Safari, then \"Add to Home Screen\".",
-    "close": "Close"
+    "close": "Close",
+    "menu": "Menu"
   },
   "home": {
     "title": "Meetings, one click away",

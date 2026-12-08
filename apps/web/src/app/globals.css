@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: var(--brand, #0f766e);
+  --color-brand: var(--brand, #0f365f);
 }
 
 html,
@@ -12,6 +12,20 @@ body {
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
   font-family: system-ui, "Segoe UI", Arial, "Noto Sans Hebrew", sans-serif;
+  /* Installed app on phones with a notch / rounded corners: keep content clear of them */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  /* No grey flash when tapping links and buttons on phones */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Phones: 16px text in fields, so the iPhone does not zoom in when typing */
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 @utility btn {
@@ -24,7 +38,7 @@ body {
   @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-100;
 }
 @utility input {
-  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-brand focus:ring-2 focus:ring-brand/30;
+  @apply min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-brand focus:ring-2 focus:ring-brand/30;
 }
 @utility card {
   @apply rounded-2xl border border-slate-200 bg-white p-6 shadow-sm;
@@ -32,7 +46,7 @@ body {
 
 /* LiveKit tiles: keep the meeting room dark and full-height */
 .meeting-root[data-lk-theme] {
-  --lk-accent-bg: var(--brand, #0f766e);
+  --lk-accent-bg: var(--brand, #0f365f);
   height: 100dvh;
 }
 
