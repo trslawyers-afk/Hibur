@@ -176,7 +176,7 @@ test("participants typed when creating a meeting get an email invitation", async
   // A wrong address is caught before the meeting is created
   await page.getByTestId("opt-participants").fill("not-an-email");
   await page.getByTestId("create-meeting").click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByText("אחת מכתובות המשתתפים לא תקינה")).toBeVisible();
 });
 
 test("billing: upgrade and cancel (test mode)", async ({ page }) => {
