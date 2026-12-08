@@ -20,6 +20,7 @@ export interface JoinInfo {
   title: string;
   /** False when the server has no recording storage (free hosted setup) */
   recordingAvailable?: boolean;
+  serverCaptions?: boolean;
   /** Set while I am in a breakout room */
   breakout?: { id: string; name: string } | null;
 }

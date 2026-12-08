@@ -8,6 +8,7 @@ import { hashPassword, verifyPassword } from "@/server/password";
 import { createJoinToken, deleteBreakoutRooms, livekitConfigured, roomService, type Role } from "@/server/livekit";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { env } from "@/server/env";
+import { sttConfigured } from "@/server/stt";
 
 export interface MeetingInput {
   title: string;
@@ -72,6 +73,8 @@ export interface JoinInfo {
   endsAt: string | null;
   title: string;
   recordingAvailable: boolean;
+  /** Phones can get captions through the server's speech-to-text */
+  serverCaptions: boolean;
 }
 
 export type JoinResult =
@@ -183,6 +186,7 @@ async function admit(opts: { meeting: Meeting; owner: User; displayName: string;
     endsAt: endsAt?.toISOString() ?? null,
     title: meeting.title,
     recordingAvailable: env.STORAGE_PROVIDER !== "none",
+    serverCaptions: sttConfigured(),
   };
 }
 

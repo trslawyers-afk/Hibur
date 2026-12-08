@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocalParticipant } from "@livekit/components-react";
+import { Track } from "livekit-client";
 import { TOPIC, useBus, useSend } from "./bus";
 
 /* Minimal typing for the browser speech API (not in TypeScript's DOM types everywhere) */
@@ -33,6 +34,104 @@ function recognizerClass(): (new () => Recognizer) | null {
 
 export const captionsSupported = () => recognizerClass() !== null;
 
+/** Phones and tablets: their browsers can't turn speech into text while the call uses the microphone */
+function touchOnly(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches;
+}
+
+/** Sends a short WAV clip of my speech to the server and gets the text back */
+export type SpeechUpload = (wav: Blob) => Promise<string>;
+
+const RATE = 16_000;
+
+function wavFile(samples: Float32Array): Blob {
+  const buf = new ArrayBuffer(44 + samples.length * 2);
+  const v = new DataView(buf);
+  const str = (o: number, t: string) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  str(0, "RIFF");
+  v.setUint32(4, 36 + samples.length * 2, true);
+  str(8, "WAVE");
+  str(12, "fmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, RATE, true);
+  v.setUint32(28, RATE * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  str(36, "data");
+  v.setUint32(40, samples.length * 2, true);
+  samples.forEach((x, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 0x7fff, true));
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+/**
+ * Listens to my microphone and cuts my speech into short clips (a clip ends after a short pause,
+ * or after 10 seconds), so only speech is sent, never silence.
+ */
+function listenForSpeech(track: MediaStreamTrack, onClip: (wav: Blob) => void): () => void {
+  const ctx = new AudioContext();
+  const resume = () => void ctx.resume().catch(() => undefined);
+  resume();
+  // Phones start sound only after a tap
+  window.addEventListener("touchend", resume);
+  window.addEventListener("click", resume);
+  const src = ctx.createMediaStreamSource(new MediaStream([track]));
+  const proc = ctx.createScriptProcessor(4096, 1, 1);
+  const mute = ctx.createGain();
+  mute.gain.value = 0;
+  const step = ctx.sampleRate / RATE;
+  let clip: number[] = [];
+  let preroll: number[] = [];
+  let talking = false;
+  let quietMs = 0;
+  let loudMs = 0;
+  proc.onaudioprocess = (e) => {
+    const input = e.inputBuffer.getChannelData(0);
+    const ms = (input.length / ctx.sampleRate) * 1000;
+    let sum = 0;
+    for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+    const loud = Math.sqrt(sum / input.length) > 0.015;
+    const down: number[] = [];
+    for (let i = 0; i < input.length; i += step) down.push(input[Math.floor(i)]);
+    if (!talking) {
+      preroll = [...preroll, ...down].slice(-RATE * 0.4);
+      if (loud) {
+        talking = true;
+        clip = [...preroll, ...down];
+        quietMs = 0;
+        loudMs = ms;
+      }
+      return;
+    }
+    clip.push(...down);
+    if (loud) loudMs += ms;
+    quietMs = loud ? 0 : quietMs + ms;
+    const tooLong = clip.length >= RATE * 10;
+    if (quietMs >= 800 || tooLong) {
+      // A click or a cough is not speech
+      if (loudMs >= 300) onClip(wavFile(Float32Array.from(clip)));
+      talking = tooLong && loud;
+      clip = talking ? [...down] : [];
+      preroll = [];
+      loudMs = 0;
+      quietMs = 0;
+    }
+  };
+  src.connect(proc);
+  proc.connect(mute);
+  mute.connect(ctx.destination);
+  return () => {
+    window.removeEventListener("touchend", resume);
+    window.removeEventListener("click", resume);
+    proc.onaudioprocess = null;
+    src.disconnect();
+    proc.disconnect();
+    void ctx.close().catch(() => undefined);
+  };
+}
+
 interface CaptionLine {
   identity: string;
   name: string;
@@ -47,7 +146,7 @@ const SHOW_FOR_MS = 7_000;
  * Live captions. When the host turns them on, every participant's own browser turns their speech
  * into text (only while their microphone is on) and shares the text with the others.
  */
-export function useCaptions(enabled: boolean, locale: string, onFinal?: (text: string) => void) {
+export function useCaptions(enabled: boolean, locale: string, onFinal?: (text: string) => void, upload?: SpeechUpload | null) {
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
   const send = useSend(TOPIC.caption);
   const [lines, setLines] = useState<Record<string, CaptionLine>>({});
@@ -55,6 +154,11 @@ export function useCaptions(enabled: boolean, locale: string, onFinal?: (text: s
   const lastInterim = useRef(0);
   const finalCb = useRef(onFinal);
   finalCb.current = onFinal;
+  const uploadRef = useRef(upload);
+  uploadRef.current = upload;
+  const hasUpload = !!upload;
+  /** The browser's own speech recognition failed: use the server instead */
+  const [browserFailed, setBrowserFailed] = useState(false);
 
   function show(identity: string, name: string, text: string) {
     setLines((l) => ({ ...l, [identity]: { identity, name, text: text.slice(-MAX_CAPTION), at: Date.now() } }));
@@ -83,11 +187,30 @@ export function useCaptions(enabled: boolean, locale: string, onFinal?: (text: s
       return;
     }
     const Rec = recognizerClass();
+    if (!isMicrophoneEnabled) return;
+
+    // Phones (or a browser without speech recognition): clips of my speech go to the server
+    if (hasUpload && (!Rec || browserFailed || touchOnly())) {
+      const track = localParticipant.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack;
+      if (!track) return;
+      setProblem(null);
+      let queue = Promise.resolve();
+      const stop = listenForSpeech(track, (wav) => {
+        // One at a time, so the lines arrive in order
+        queue = queue.then(async () => {
+          const text = (await uploadRef.current?.(wav).catch(() => ""))?.trim();
+          if (!text) return;
+          show(localParticipant.identity, localParticipant.name || "", text);
+          void send({ x: text.slice(-MAX_CAPTION) }, { lossy: false });
+          finalCb.current?.(text);
+        });
+      });
+      return stop;
+    }
     if (!Rec) {
       setProblem("unsupported");
       return;
     }
-    if (!isMicrophoneEnabled) return;
     let stopped = false;
     const rec = new Rec();
     rec.lang = locale === "he" ? "he-IL" : "en-US";
@@ -111,9 +234,10 @@ export function useCaptions(enabled: boolean, locale: string, onFinal?: (text: s
       if (final) finalCb.current?.(text);
     };
     rec.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      if (["not-allowed", "service-not-allowed", "audio-capture", "network"].includes(e.error)) {
         stopped = true;
-        setProblem("blocked");
+        if (hasUpload) setBrowserFailed(true);
+        else if (e.error !== "network") setProblem("blocked");
       }
     };
     // The browser stops listening after a pause; keep going while captions are on
@@ -134,7 +258,7 @@ export function useCaptions(enabled: boolean, locale: string, onFinal?: (text: s
       rec.onend = null;
       rec.abort();
     };
-  }, [enabled, isMicrophoneEnabled, locale, localParticipant, send]);
+  }, [enabled, isMicrophoneEnabled, locale, localParticipant, send, hasUpload, browserFailed]);
 
   return { lines: Object.values(lines).sort((a, b) => a.at - b.at), problem };
 }

@@ -1,6 +1,7 @@
 import { meetingSettings } from "@hibur/config";
 import { audit } from "@/server/audit";
 import { env } from "@/server/env";
+import { sttConfigured } from "@/server/stt";
 import { getMeetingWithOwner, type JoinInfo } from "@/server/meetings";
 import { limitsForPlan } from "@/lib/limits";
 import {
@@ -136,6 +137,7 @@ export async function joinBreakout(
     endsAt: main.endsAt ?? null,
     title: `${def.name} · ${main.title ?? ""}`,
     recordingAvailable: false,
+    serverCaptions: sttConfigured(),
     breakout: { id: def.id, name: def.name },
   };
 }
@@ -153,6 +155,7 @@ export async function returnToMain(meetingId: string, actor: AuthedParticipant):
     endsAt: main.endsAt ?? null,
     title: main.title ?? "",
     recordingAvailable: env.STORAGE_PROVIDER !== "none",
+    serverCaptions: sttConfigured(),
     breakout: null,
   };
 }

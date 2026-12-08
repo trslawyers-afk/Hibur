@@ -43,6 +43,11 @@ const schema = z.object({
   SUMMARY_API_URL: z.string().default(""),
   SUMMARY_API_KEY: z.string().default(""),
   SUMMARY_MODEL: z.string().default(""),
+  // ---- Captions for phones: their browsers cannot turn speech into text during a call, so short
+  // pieces of their speech are sent to a speech-to-text model (a free Google Gemini key). Unset = off.
+  STT_API_URL: z.string().default("https://generativelanguage.googleapis.com/v1beta"),
+  STT_API_KEY: z.string().default(""),
+  STT_MODEL: z.string().default(""),
 
   // ---- Payments. Default: mock (test mode only, no real money)
   PAYMENT_PROVIDER: z.enum(["mock"]).default("mock"),

@@ -93,9 +93,27 @@ export function RoomView({
   const noise = useNoiseFilter();
   const [captionsHidden, setCaptionsHidden] = useState(false);
   // While the host saves the transcript, my own final caption lines are sent to the server
-  const captions = useCaptions(!!meta.captions, locale, (text) => {
-    if (meta.notesId && !moves.inBreakout) void api("notes", { x: text });
-  });
+  // Phones send short clips of their speech to the server, which turns them into text
+  const speechUpload = useCallback(
+    async (wav: Blob) => {
+      const res = await fetch(`/api/meetings/${meetingId}/speech?lang=${locale === "en" ? "en" : "he"}`, {
+        method: "POST",
+        headers: { "content-type": "audio/wav", authorization: `Bearer ${info.token}` },
+        body: wav,
+      });
+      if (!res.ok) return "";
+      return ((await res.json()) as { text?: string }).text ?? "";
+    },
+    [meetingId, info.token, locale],
+  );
+  const captions = useCaptions(
+    !!meta.captions,
+    locale,
+    (text) => {
+      if (meta.notesId && !moves.inBreakout) void api("notes", { x: text });
+    },
+    info.serverCaptions ? speechUpload : null,
+  );
   const [saveNotes, setSaveNotes] = useState(true);
   const moves = useBreakoutMoves({
     meta,
