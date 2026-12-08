@@ -10,6 +10,8 @@ export interface RoomMetaClient {
   endsAt?: string | null;
   recording?: boolean;
   recordingId?: string | null;
+  /** The host records on their own computer (no cloud storage) */
+  recordingLocal?: boolean;
   waitingRoom?: boolean;
   captions?: boolean;
   /** Captions are being saved as meeting notes */

@@ -1,9 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { and, eq, lt } from "drizzle-orm";
 import { EncodedFileOutput, EncodedFileType, type WebhookEvent } from "livekit-server-sdk";
 import { privacy } from "@hibur/config";
 import { db, schema } from "@/server/db";
 import { audit } from "@/server/audit";
-import { egress, patchRoomMeta, type AuthedParticipant } from "@/server/livekit";
+import { egress, getRoomMeta, patchRoomMeta, type AuthedParticipant } from "@/server/livekit";
 import { getMeetingWithOwner } from "@/server/meetings";
 import { limitsForPlan } from "@/lib/limits";
 import { storage } from "@/server/providers/storage";
@@ -11,11 +12,28 @@ import { env } from "@/server/env";
 
 export type RecordingError = "not_found" | "plan_forbids" | "already_recording" | "not_recording" | "egress_unavailable";
 
-export async function startRecording(meetingId: string, actor: AuthedParticipant): Promise<{ id: string } | { error: RecordingError }> {
+/**
+ * With no recording storage (the free hosted setup), the host's own browser records the meeting
+ * and saves the file on their computer. The server only tells everyone that it is recording,
+ * so each participant is asked to agree, exactly as with a cloud recording.
+ */
+async function startLocalRecording(meetingId: string, ownerId: string, actor: AuthedParticipant) {
+  const meta = await getRoomMeta(meetingId);
+  if (meta.recording) return { error: "already_recording" as const };
+  const id = randomUUID();
+  await patchRoomMeta(meetingId, { recording: true, recordingId: id, recordingLocal: true });
+  await audit("recording.start", { userId: ownerId, meetingId, details: { by: actor.identity, recordingId: id, local: true } });
+  return { id, local: true };
+}
+
+export async function startRecording(
+  meetingId: string,
+  actor: AuthedParticipant,
+): Promise<{ id: string; local?: boolean } | { error: RecordingError }> {
   const found = await getMeetingWithOwner(meetingId);
   if (!found) return { error: "not_found" };
   if (!limitsForPlan(found.owner.plan).recording) return { error: "plan_forbids" };
-  if (env.STORAGE_PROVIDER === "none") return { error: "egress_unavailable" };
+  if (env.STORAGE_PROVIDER === "none") return startLocalRecording(meetingId, found.owner.id, actor);
   const active = await db.query.recordings.findFirst({
     where: and(eq(schema.recordings.meetingId, meetingId), eq(schema.recordings.status, "recording")),
   });
@@ -47,7 +65,13 @@ export async function stopRecording(meetingId: string, actor: AuthedParticipant)
   const active = await db.query.recordings.findFirst({
     where: and(eq(schema.recordings.meetingId, meetingId), eq(schema.recordings.status, "recording")),
   });
-  if (!active) return { error: "not_recording" };
+  if (!active) {
+    const meta = await getRoomMeta(meetingId).catch(() => null);
+    if (!meta?.recording || !meta.recordingLocal) return { error: "not_recording" };
+    await patchRoomMeta(meetingId, { recording: false, recordingId: null, recordingLocal: false });
+    await audit("recording.stop", { meetingId, details: { by: actor.identity, recordingId: meta.recordingId, local: true } });
+    return { ok: true };
+  }
   try {
     await egress().stopEgress(active.egressId);
   } catch (e) {

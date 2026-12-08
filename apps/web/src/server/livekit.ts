@@ -63,6 +63,8 @@ export interface RoomMeta {
   endsAt?: string | null;
   recording?: boolean;
   recordingId?: string | null;
+  /** The host records on their own computer (no cloud storage) */
+  recordingLocal?: boolean;
   waitingRoom?: boolean;
   /** Live captions are on for everyone */
   captions?: boolean;

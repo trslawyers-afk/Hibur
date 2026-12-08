@@ -46,6 +46,7 @@ import { useMeetingApi, useMyRole, useRoomMeta } from "./hooks";
 import { WaitingRoomNotice } from "./WaitingRoomNotice";
 import { RecordingConsent } from "./RecordingConsent";
 import { Dialog } from "./Dialog";
+import { localRecordingSupported, useLocalRecorder } from "./LocalRecorder";
 
 export function RoomView({
   meetingId,
@@ -122,7 +123,26 @@ export function RoomView({
     if (!r.ok) setToast(tf("actionFailed"));
   }
 
+  // No recording storage (free hosted setup): the host's browser records and saves the file
+  const localMode = info.recordingAvailable === false;
+  const [localOk, setLocalOk] = useState(false);
+  useEffect(() => setLocalOk(localRecordingSupported()), []);
+  const local = useLocalRecorder(info.title, ({ saved, discarded }) => {
+    if (discarded) return;
+    void api("recording", { action: "stop" });
+    if (saved) setToast(tr("localSaved"));
+  });
+
   async function toggleRecording() {
+    if (localMode && local.active) {
+      local.stop();
+      return;
+    }
+    if (localMode && meta.recording) {
+      // Someone else records on their own computer: only they can stop it
+      setToast(tr("localOther"));
+      return;
+    }
     if (meta.recording) {
       const r = await api("recording", { action: "stop" });
       if (!r.ok) setToast(tr("stopFailed"));
@@ -133,6 +153,22 @@ export function RoomView({
 
   async function startRecording() {
     setDialog(null);
+    if (localMode) {
+      // Straight from the click: the browser first asks what to record
+      try {
+        await local.start();
+      } catch {
+        setToast(tr("localCancelled"));
+        return;
+      }
+      const r = await api("recording", { action: "start" });
+      if (r.ok) setMyRecordingId(r.data.id);
+      else {
+        local.stop(true);
+        setToast(r.status === 402 ? tr("planRequired") : tr("startFailed"));
+      }
+      return;
+    }
     const r = await api("recording", { action: "start" });
     if (r.ok) setMyRecordingId(r.data.id);
     else setToast(r.status === 402 ? tr("planRequired") : tr("startFailed"));
@@ -468,7 +504,7 @@ export function RoomView({
         unread={unread}
         participantCount={participants.length}
         onError={setToast}
-        canRecord={isMod && info.recordingAvailable !== false && !moves.inBreakout}
+        canRecord={isMod && (!localMode || localOk) && !moves.inBreakout}
         recording={!!meta.recording}
         onRecord={toggleRecording}
         onLeave={() => (myRole === "host" && !moves.inBreakout ? setDialog("leave") : room.disconnect())}
@@ -628,7 +664,7 @@ export function RoomView({
             </>
           }
         >
-          {tr("startText")}
+          {localMode ? tr("localStartText") : tr("startText")}
         </Dialog>
       )}
       {dialog === "leave" && (

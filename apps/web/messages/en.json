@@ -212,7 +212,11 @@
     "cancel": "Cancel",
     "planRequired": "Recording is available on the Pro plan",
     "startFailed": "Could not start recording right now",
-    "stopFailed": "Could not stop recording"
+    "stopFailed": "Could not stop recording",
+    "localStartText": "The recording is saved on your computer, free and with no time limit. In the window that opens, choose this tab (\"This tab\") and confirm. When you stop recording, the file is saved to your Downloads folder. Everyone will be notified and asked to agree.",
+    "localSaved": "The recording was saved to your Downloads folder",
+    "localCancelled": "Recording did not start (nothing was chosen to record)",
+    "localOther": "Another host is recording on their computer – only they can stop it"
   },
   "recordings": {
     "title": "My recordings",
