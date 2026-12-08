@@ -216,7 +216,14 @@
     "localStartText": "The recording is saved on your computer, free and with no time limit. In the window that opens, choose this tab (\"This tab\") and confirm. When you stop recording, the file is saved to your Downloads folder. Everyone will be notified and asked to agree.",
     "localSaved": "The recording was saved to your Downloads folder",
     "localCancelled": "Recording did not start (nothing was chosen to record)",
-    "localOther": "Another host is recording on their computer – only they can stop it"
+    "localOther": "Another host is recording on their computer – only they can stop it",
+    "localStartTextPhone": "The recording is made on your phone, free and with no time limit: everyone's video (or the shared screen) and everyone's voices. Keep the app open and the screen on until you stop. Everyone will be notified and asked to agree.",
+    "localReadyTitle": "Recording ready",
+    "localReadyText": "Tap \"Save\" to keep the recording on your phone (Files or Photos) or send it.",
+    "localSave": "Save",
+    "localDiscard": "Delete",
+    "localSavedPhone": "Recording saved",
+    "localDiscardConfirm": "Delete the recording? It cannot be recovered."
   },
   "recordings": {
     "title": "My recordings",

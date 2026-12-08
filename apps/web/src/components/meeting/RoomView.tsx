@@ -46,7 +46,7 @@ import { useMeetingApi, useMyRole, useRoomMeta } from "./hooks";
 import { WaitingRoomNotice } from "./WaitingRoomNotice";
 import { RecordingConsent } from "./RecordingConsent";
 import { Dialog } from "./Dialog";
-import { localRecordingSupported, useLocalRecorder } from "./LocalRecorder";
+import { localRecordingSupported, saveRecording, useLocalRecorder, usesDrawnRecording } from "./LocalRecorder";
 
 export function RoomView({
   meetingId,
@@ -126,11 +126,15 @@ export function RoomView({
   // No recording storage (free hosted setup): the host's browser records and saves the file
   const localMode = info.recordingAvailable === false;
   const [localOk, setLocalOk] = useState(false);
-  useEffect(() => setLocalOk(localRecordingSupported()), []);
+  const [phoneRec, setPhoneRec] = useState(false);
+  useEffect(() => {
+    setLocalOk(localRecordingSupported());
+    setPhoneRec(usesDrawnRecording());
+  }, []);
   const local = useLocalRecorder(info.title, ({ saved, discarded }) => {
     if (discarded) return;
     void api("recording", { action: "stop" });
-    if (saved) setToast(tr("localSaved"));
+    if (saved && !usesDrawnRecording()) setToast(tr("localSaved"));
   });
 
   async function toggleRecording() {
@@ -664,7 +668,37 @@ export function RoomView({
             </>
           }
         >
-          {localMode ? tr("localStartText") : tr("startText")}
+          {localMode ? (phoneRec ? tr("localStartTextPhone") : tr("localStartText")) : tr("startText")}
+        </Dialog>
+      )}
+      {local.ready && (
+        <Dialog
+          title={tr("localReadyTitle")}
+          testId="recording-ready"
+          actions={
+            <>
+              <button className="btn-secondary" onClick={() => window.confirm(tr("localDiscardConfirm")) && local.clearReady()}>
+                {tr("localDiscard")}
+              </button>
+              <button
+                className="btn-primary"
+                data-testid="recording-save"
+                onClick={() => {
+                  const file = local.ready!;
+                  saveRecording(file)
+                    .then(() => {
+                      local.clearReady();
+                      setToast(tr("localSavedPhone"));
+                    })
+                    .catch(() => undefined);
+                }}
+              >
+                {tr("localSave")}
+              </button>
+            </>
+          }
+        >
+          {tr("localReadyText")}
         </Dialog>
       )}
       {dialog === "leave" && (
