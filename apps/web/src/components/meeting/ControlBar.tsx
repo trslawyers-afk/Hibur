@@ -5,7 +5,15 @@ import { canShareScreen } from "@/lib/livekit-url";
 import { useTranslations } from "next-intl";
 import { useLocalParticipant } from "@livekit/components-react";
 import {
+  BarChart3,
+  Captions,
   Circle,
+  Ellipsis,
+  Hand,
+  ImageIcon,
+  PencilLine,
+  SmilePlus,
+  Split,
   LayoutGrid,
   LogOut,
   MessageSquare,
@@ -19,6 +27,17 @@ import {
   VideoOff,
 } from "lucide-react";
 import type { LayoutMode } from "./Stage";
+import { ReactionPicker } from "./Reactions";
+
+export type PanelKind = "chat" | "people" | "polls" | "background" | "breakout";
+
+export interface MoreItem {
+  label: string;
+  icon: React.ReactNode;
+  onClick: () => void;
+  active?: boolean;
+  testId: string;
+}
 
 function CtrlButton(props: {
   label: string;
@@ -43,7 +62,7 @@ function CtrlButton(props: {
       {props.children}
       <span className="hidden whitespace-nowrap sm:inline">{props.label}</span>
       {!!props.badge && (
-        <span className="absolute -top-1 end-1 rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white" data-testid="chat-badge">
+        <span className="absolute -top-1 end-1 rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white" data-testid={props.testId === "toggle-chat" ? "chat-badge" : `${props.testId}-badge`}>
           {props.badge}
         </span>
       )}
@@ -54,8 +73,8 @@ function CtrlButton(props: {
 export function ControlBar(props: {
   layout: LayoutMode;
   onLayout: (l: LayoutMode) => void;
-  panel: "chat" | "people" | null;
-  onPanel: (p: "chat" | "people" | null) => void;
+  panel: PanelKind | null;
+  onPanel: (p: PanelKind | null) => void;
   unread: number;
   participantCount: number;
   onError: (msg: string) => void;
@@ -63,8 +82,19 @@ export function ControlBar(props: {
   recording: boolean;
   onRecord: () => void;
   onLeave: () => void;
+  handRaised: boolean;
+  onHand: () => void;
+  onReact: (emoji: string) => void;
+  whiteboardOpen: boolean;
+  whiteboardUnseen: boolean;
+  onWhiteboard: () => void;
+  pollsUnseen: number;
+  more: MoreItem[];
 }) {
   const t = useTranslations("room");
+  const [picker, setPicker] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const togglePanel = (p: PanelKind) => props.onPanel(props.panel === p ? null : p);
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant();
   const [busy, setBusy] = useState(false);
 
@@ -113,7 +143,7 @@ export function ControlBar(props: {
       )}
       <CtrlButton
         label={t("chat")}
-        onClick={() => props.onPanel(props.panel === "chat" ? null : "chat")}
+        onClick={() => togglePanel("chat")}
         active={props.panel === "chat"}
         badge={props.panel === "chat" ? 0 : props.unread}
         testId="toggle-chat"
@@ -122,11 +152,44 @@ export function ControlBar(props: {
       </CtrlButton>
       <CtrlButton
         label={t("participants", { count: props.participantCount })}
-        onClick={() => props.onPanel(props.panel === "people" ? null : "people")}
+        onClick={() => togglePanel("people")}
         active={props.panel === "people"}
         testId="toggle-people"
       >
         <Users size={20} />
+      </CtrlButton>
+      <div className="relative">
+        <CtrlButton label={t("react")} onClick={() => setPicker((v) => !v)} active={picker || props.handRaised} testId="toggle-reactions">
+          {props.handRaised ? <Hand size={20} className="text-amber-300" /> : <SmilePlus size={20} />}
+        </CtrlButton>
+        {picker && (
+          <ReactionPicker
+            handRaised={props.handRaised}
+            onHand={props.onHand}
+            onReact={(e) => {
+              props.onReact(e);
+            }}
+            onClose={() => setPicker(false)}
+          />
+        )}
+      </div>
+      <CtrlButton
+        label={t("whiteboard")}
+        onClick={props.onWhiteboard}
+        active={props.whiteboardOpen}
+        badge={props.whiteboardUnseen && !props.whiteboardOpen ? 1 : 0}
+        testId="toggle-whiteboard"
+      >
+        <PencilLine size={20} />
+      </CtrlButton>
+      <CtrlButton
+        label={t("polls")}
+        onClick={() => togglePanel("polls")}
+        active={props.panel === "polls"}
+        badge={props.panel === "polls" ? 0 : props.pollsUnseen}
+        testId="toggle-polls"
+      >
+        <BarChart3 size={20} />
       </CtrlButton>
       <CtrlButton
         label={props.layout === "gallery" ? t("speaker") : t("gallery")}
@@ -145,9 +208,35 @@ export function ControlBar(props: {
           <Circle size={20} className={props.recording ? "fill-red-500 text-red-500" : ""} />
         </CtrlButton>
       )}
+      <div className="relative">
+        <CtrlButton label={t("more")} onClick={() => setMoreOpen((v) => !v)} active={moreOpen} testId="toggle-more">
+          <Ellipsis size={20} />
+        </CtrlButton>
+        {moreOpen && (
+          <div className="absolute bottom-full end-0 z-30 mb-2 w-56 overflow-hidden rounded-xl bg-slate-800 py-1 shadow-xl" data-testid="more-menu">
+            {props.more.map((m) => (
+              <button
+                key={m.testId}
+                type="button"
+                className={`flex w-full items-center gap-3 px-4 py-2.5 text-start text-sm hover:bg-white/10 ${m.active ? "text-amber-300" : ""}`}
+                onClick={() => {
+                  setMoreOpen(false);
+                  m.onClick();
+                }}
+                data-testid={m.testId}
+              >
+                {m.icon}
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <CtrlButton label={t("leave")} onClick={props.onLeave} danger testId="leave">
         <LogOut size={20} />
       </CtrlButton>
     </div>
   );
 }
+
+export const MoreIcons = { Captions, ImageIcon, Split };

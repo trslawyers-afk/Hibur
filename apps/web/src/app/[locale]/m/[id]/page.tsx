@@ -1,6 +1,7 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getCurrentUser } from "@/server/session";
-import { getMeeting } from "@/server/meetings";
+import { getMeetingWithOwner } from "@/server/meetings";
+import { getPlan } from "@hibur/config";
 import { isValidMeetingId } from "@/lib/ids";
 import { MeetingClient } from "@/components/meeting/MeetingClient";
 import { Link } from "@/i18n/navigation";
@@ -8,8 +9,9 @@ import { Link } from "@/i18n/navigation";
 export default async function MeetingPage({ params }: PageProps<"/[locale]/m/[id]">) {
   const { locale, id } = await params;
   setRequestLocale(locale);
-  const meeting = isValidMeetingId(id) ? await getMeeting(id) : null;
-  if (!meeting) {
+  const found = isValidMeetingId(id) ? await getMeetingWithOwner(id) : null;
+  const meeting = found?.meeting;
+  if (!found || !meeting) {
     const t = await getTranslations("prejoin.errors");
     const tr = await getTranslations("room");
     return (
@@ -27,6 +29,11 @@ export default async function MeetingPage({ params }: PageProps<"/[locale]/m/[id
       title={meeting.title}
       needsPassword={!!meeting.passwordHash && !isOwner}
       defaultName={user?.name ?? ""}
+      branding={
+        getPlan(found.owner.plan).branding
+          ? { color: found.owner.brandColor, logo: found.owner.brandLogo }
+          : { color: null, logo: null }
+      }
     />
   );
 }

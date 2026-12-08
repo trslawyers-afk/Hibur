@@ -16,7 +16,8 @@
     "pricing": "Pricing",
     "settings": "Settings",
     "privacy": "Privacy",
-    "changeServer": "Change server"
+    "changeServer": "Change server",
+    "branding": "Branding"
   },
   "home": {
     "title": "Meetings, one click away",
@@ -144,7 +145,13 @@
     "leaveText": "You can leave and keep the meeting running, or end it for everyone.",
     "leaveOnly": "Leave",
     "endForAll": "End meeting for all",
-    "removed": "The host removed you from the meeting"
+    "removed": "The host removed you from the meeting",
+    "react": "Reactions",
+    "raiseHand": "Raise hand",
+    "lowerHand": "Lower hand",
+    "whiteboard": "Whiteboard",
+    "polls": "Polls",
+    "more": "More"
   },
   "chat": {
     "title": "Chat",
@@ -225,7 +232,9 @@
     "name": {
       "free": "Free",
       "pro": "Pro"
-    }
+    },
+    "branding": "Your logo and color on the meeting page",
+    "interactive": "Raise hand, reactions, whiteboard, polls, breakout rooms, captions and backgrounds"
   },
   "billing": {
     "title": "Subscription & billing",
@@ -311,7 +320,7 @@
     },
     "sharing": {
       "title": "Third parties",
-      "text": "[To complete: storage, payment, email and infrastructure providers, and the countries where data is stored.]"
+      "text": "[To complete: storage, payment, email and infrastructure providers, and the countries where data is kept.] Live captions (only when the host turns them on): speech is turned into text in each participant's browser; in browsers like Chrome the audio is sent to the browser maker's speech service. Captions are not stored by us."
     },
     "retention": {
       "title": "Retention",
@@ -329,5 +338,104 @@
       "title": "Contact",
       "text": "Privacy questions and requests: {email}. [To complete: details of the data protection officer, if required.]"
     }
+  },
+  "features": {
+    "actionFailed": "That didn't work. Please try again.",
+    "background": "Background",
+    "breakouts": "Breakout rooms",
+    "backToMain": "Back to main meeting",
+    "captionsOnAll": "Turn on captions for everyone",
+    "captionsOffAll": "Turn off captions",
+    "captionsShow": "Show captions",
+    "captionsHide": "Hide captions",
+    "captionsTitle": "Turn on live captions?",
+    "captionsText": "Each participant's speech is turned into text and shown to everyone. This happens in each participant's browser; in browsers like Chrome the audio is sent to the browser maker's speech service (e.g. Google). Captions are not saved. Works best in Chrome and Edge.",
+    "captionsUnsupported": "Your browser can't make captions, so your speech won't be captioned. Chrome or Edge recommended.",
+    "captionsBlocked": "Speech recognition is blocked, so your speech won't be captioned."
+  },
+  "background": {
+    "title": "Background",
+    "none": "None",
+    "blurLight": "Light blur",
+    "blurStrong": "Strong blur",
+    "images": "Images",
+    "upload": "Upload my own image",
+    "removeImage": "Remove image",
+    "badImage": "Can't use this file. Choose an image (JPG or PNG).",
+    "unsupported": "This browser can't change your background. Try Chrome, Edge or Firefox on a computer.",
+    "cameraOff": "Your camera is off. The background you choose is applied when you turn it on.",
+    "loading": "Loading the effect…",
+    "privacyNote": "Processing happens only on your device. An uploaded image is kept only in this browser."
+  },
+  "whiteboard": {
+    "color": "Color",
+    "thin": "Thin",
+    "thick": "Thick",
+    "eraser": "Eraser",
+    "undo": "Undo",
+    "clear": "Clear board",
+    "clearConfirm": "Clear the board for everyone?",
+    "download": "Save as image",
+    "close": "Close"
+  },
+  "polls": {
+    "title": "Polls",
+    "new": "New poll",
+    "question": "Question",
+    "option": "Answer {n}",
+    "addOption": "Add answer",
+    "start": "Start poll",
+    "cancel": "Cancel",
+    "empty": "No polls yet.",
+    "emptyHost": "Create a poll and participants can vote right away.",
+    "open": "Open",
+    "closed": "Ended",
+    "votes": "{count, plural, one {# vote} other {# votes}}",
+    "end": "End poll"
+  },
+  "breakout": {
+    "title": "Breakout rooms",
+    "roomN": "Room {n}",
+    "howMany": "Rooms",
+    "auto": "Assign automatically",
+    "nobody": "No one else is in the meeting.",
+    "mainRoom": "Main meeting",
+    "open": "Open rooms",
+    "rooms": "Open rooms",
+    "visit": "Join",
+    "closeAll": "Close all rooms",
+    "actionFailed": "That didn't work. Please try again.",
+    "moveFailed": "Couldn't move to the room. Please try again.",
+    "invitedTitle": "You're invited to a breakout room",
+    "invitedText": "The host assigned you to {name}.",
+    "autoMove": "You'll be moved automatically in {seconds} seconds.",
+    "joinNow": "Join room",
+    "later": "Later",
+    "assignedTo": "You're assigned to {name}.",
+    "notAssigned": "You haven't been assigned to a room.",
+    "noneOpen": "No breakout rooms are open.",
+    "youAreIn": "You're in {name}.",
+    "backToMain": "Back to main meeting"
+  },
+  "branding": {
+    "title": "Branding",
+    "intro": "Your logo and color are shown to everyone who joins your meetings: on the join page, in the waiting room and in the meeting.",
+    "proOnly": "Branding is part of the Pro plan.",
+    "upgrade": "Upgrade",
+    "logo": "Logo",
+    "logoHint": "PNG, JPG or WebP. A logo on a transparent or white background works best.",
+    "noLogo": "No logo",
+    "chooseLogo": "Choose file",
+    "removeLogo": "Remove",
+    "badLogo": "Can't use this file. Choose a PNG, JPG or WebP image.",
+    "color": "Color",
+    "custom": "Other color:",
+    "tooLight": "This color is too light for white text. Choose a darker one.",
+    "preview": "Preview",
+    "sampleMeeting": "Weekly meeting",
+    "sampleButton": "Join meeting",
+    "save": "Save",
+    "saved": "Saved ✓",
+    "saveFailed": "Couldn't save. Please try again."
   }
 }

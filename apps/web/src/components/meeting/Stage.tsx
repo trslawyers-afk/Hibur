@@ -7,11 +7,30 @@ import {
   FocusLayoutContainer,
   GridLayout,
   ParticipantTile,
+  useEnsureTrackRef,
+  useParticipantAttributes,
   useSpeakingParticipants,
   type TrackReferenceOrPlaceholder,
 } from "@livekit/components-react";
 
 export type LayoutMode = "gallery" | "speaker";
+
+/** A participant tile with a raised-hand badge */
+function Tile() {
+  const ref = useEnsureTrackRef();
+  const { attributes } = useParticipantAttributes({ participant: ref.participant });
+  const hand = !!attributes?.hand && ref.source !== "screen_share";
+  return (
+    <div className="relative h-full w-full">
+      <ParticipantTile />
+      {hand && (
+        <span className="absolute end-2 top-2 z-10 rounded-full bg-amber-400 px-2 py-1 text-lg leading-none shadow" data-testid="hand-badge">
+          ✋
+        </span>
+      )}
+    </div>
+  );
+}
 
 export function Stage({
   layout,
@@ -45,7 +64,7 @@ export function Stage({
   if (effective === "gallery" || !focus) {
     return (
       <GridLayout tracks={[...screenTracks, ...cameraTracks]} className="h-full" data-testid="gallery">
-        <ParticipantTile />
+        <Tile />
       </GridLayout>
     );
   }
@@ -55,7 +74,7 @@ export function Stage({
     <FocusLayoutContainer className="h-full" data-testid="speaker-layout">
       {others.length > 0 && (
         <CarouselLayout tracks={others}>
-          <ParticipantTile />
+          <Tile />
         </CarouselLayout>
       )}
       <FocusLayout trackRef={focus} />

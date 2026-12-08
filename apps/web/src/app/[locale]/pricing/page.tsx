@@ -28,9 +28,13 @@ export default async function PricingPage({ params }: PageProps<"/[locale]/prici
                 <li>✓ {t("participants", { n: p.maxParticipants })}</li>
                 <li>✓ {p.maxMeetingMinutes ? t("minutes", { n: p.maxMeetingMinutes }) : t("unlimitedTime")}</li>
                 <li>✓ {t("screenChat")}</li>
+                <li>✓ {t("interactive")}</li>
                 <li className={p.recording ? "" : "text-slate-400 line-through"}>{p.recording ? "✓" : "✗"} {t("recording")}</li>
                 <li className={p.transcription ? "" : "text-slate-400 line-through"}>
                   {p.transcription ? "✓" : "✗"} {t("transcription")}
+                </li>
+                <li className={p.branding ? "" : "text-slate-400 line-through"}>
+                  {p.branding ? "✓" : "✗"} {t("branding")}
                 </li>
               </ul>
               <div className="mt-auto">

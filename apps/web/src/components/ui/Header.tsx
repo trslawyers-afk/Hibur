@@ -27,6 +27,9 @@ export async function Header() {
               <Link href="/dashboard" className="hover:text-brand">
                 {t("dashboard")}
               </Link>
+              <Link href="/settings/branding" className="hover:text-brand" data-testid="nav-branding">
+                {t("branding")}
+              </Link>
               <Link href="/settings/privacy" className="hover:text-brand" data-testid="nav-privacy">
                 {t("privacy")}
               </Link>

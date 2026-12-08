@@ -12,3 +12,6 @@ __pycache__/
 .pytest_cache/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
+
+# Copied from node_modules at build time (scripts/copy-mediapipe.mjs)
+apps/web/public/mediapipe/vision_wasm_*

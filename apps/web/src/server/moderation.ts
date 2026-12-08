@@ -4,6 +4,7 @@ import { db, schema } from "@/server/db";
 import { audit } from "@/server/audit";
 import {
   type AuthedParticipant,
+  deleteBreakoutRooms,
   parseParticipantMeta,
   patchRoomMeta,
   roomService,
@@ -16,6 +17,7 @@ export type ModerationAction =
   | { action: "make_cohost"; identity: string }
   | { action: "remove_cohost"; identity: string }
   | { action: "set_waiting_room"; enabled: boolean }
+  | { action: "set_captions"; enabled: boolean }
   | { action: "end_meeting" };
 
 export type ModerationError = "forbidden" | "not_found" | "cannot_target_host";
@@ -90,8 +92,12 @@ export async function moderate(room: string, actor: AuthedParticipant, a: Modera
       await db.update(schema.meetings).set({ waitingRoom: a.enabled }).where(eq(schema.meetings.id, room));
       await patchRoomMeta(room, { waitingRoom: a.enabled });
       break;
+    case "set_captions":
+      await patchRoomMeta(actor.room, { captions: a.enabled });
+      break;
     case "end_meeting":
       await rs.deleteRoom(room);
+      await deleteBreakoutRooms(room).catch(() => {});
       await db.update(schema.meetings).set({ startedAt: null, endsAt: null }).where(eq(schema.meetings.id, room));
       break;
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   RoomAudioRenderer,
   StartAudio,
@@ -14,7 +14,14 @@ import {
 import { ConnectionState, Track } from "livekit-client";
 import { meetingSettings } from "@hibur/config";
 import { Stage, type LayoutMode } from "./Stage";
-import { ControlBar } from "./ControlBar";
+import { ControlBar, MoreIcons, type PanelKind } from "./ControlBar";
+import { ReactionOverlay, useRaisedHands, useReactions } from "./Reactions";
+import { BackgroundPanel, useBackgroundEffect } from "./Backgrounds";
+import { useWhiteboard, WhiteboardView } from "./Whiteboard";
+import { PollsPanel, usePolls } from "./Polls";
+import { CaptionsOverlay, useCaptions } from "./Captions";
+import { BreakoutPanel, useBreakoutMoves } from "./Breakouts";
+import { BrandLogo } from "./branding-context";
 import { ChatPanel } from "./ChatPanel";
 import { ParticipantsPanel } from "./ParticipantsPanel";
 import { CHAT_TOPIC, minutesLeft, sanitizeChatText, type ChatMessage } from "./chat";
@@ -25,14 +32,27 @@ import { WaitingRoomNotice } from "./WaitingRoomNotice";
 import { RecordingConsent } from "./RecordingConsent";
 import { Dialog } from "./Dialog";
 
-export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInfo }) {
+export function RoomView({
+  meetingId,
+  info,
+  onSwitch,
+  onEnded,
+}: {
+  meetingId: string;
+  info: JoinInfo;
+  /** Move to another room of this meeting (breakout rooms) */
+  onSwitch: (info: JoinInfo, media: { audio: boolean; video: boolean }) => void;
+  onEnded: () => void;
+}) {
   const t = useTranslations("room");
+  const tf = useTranslations("features");
+  const locale = useLocale();
   const room = useRoomContext();
   const { localParticipant } = useLocalParticipant();
   const participants = useParticipants();
   const connection = useConnectionState();
   const [layout, setLayout] = useState<LayoutMode>("gallery");
-  const [panel, setPanel] = useState<"chat" | "people" | null>(null);
+  const [panel, setPanel] = useState<PanelKind | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [unread, setUnread] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -42,8 +62,39 @@ export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInf
   const meta = useRoomMeta();
   const api = useMeetingApi(meetingId, info.token);
   const tr = useTranslations("recording");
-  const [dialog, setDialog] = useState<"record" | "leave" | null>(null);
+  const [dialog, setDialog] = useState<"record" | "leave" | "captions" | null>(null);
   const [myRecordingId, setMyRecordingId] = useState<string | null>(null);
+
+  // --- Extra in-meeting features ---
+  const { items: reactions, react } = useReactions();
+  const hands = useRaisedHands();
+  const handRaised = hands.some((p) => p.identity === localParticipant.identity);
+  const background = useBackgroundEffect();
+  const board = useWhiteboard();
+  const polls = usePolls(() => setPanel((p) => (p === null ? "polls" : p)));
+  const [captionsHidden, setCaptionsHidden] = useState(false);
+  const captions = useCaptions(!!meta.captions, locale);
+  const moves = useBreakoutMoves({
+    meta,
+    identity: localParticipant.identity,
+    isMod,
+    api,
+    onSwitch: (next) =>
+      onSwitch(next, { audio: localParticipant.isMicrophoneEnabled, video: localParticipant.isCameraEnabled }),
+    onError: setToast,
+    onEnded,
+  });
+
+  async function toggleHand(identity?: string) {
+    const raised = identity ? false : !handRaised;
+    const r = await api("hand", identity ? { raised, identity } : { raised });
+    if (!r.ok) setToast(tf("actionFailed"));
+  }
+
+  async function toggleCaptionsForAll() {
+    const r = await api("moderate", { action: "set_captions", enabled: !meta.captions });
+    if (!r.ok) setToast(tf("actionFailed"));
+  }
 
   async function toggleRecording() {
     if (meta.recording) {
@@ -135,7 +186,31 @@ export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInf
     <div className="flex h-dvh flex-col bg-slate-900 text-white">
       <header className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
         <div className="flex min-w-0 items-center gap-3">
+          <BrandLogo className="h-7 max-w-28 shrink-0 rounded bg-white object-contain p-0.5" />
           <h1 className="truncate font-semibold">{info.title}</h1>
+          {moves.inBreakout && (
+            <button
+              className="shrink-0 rounded-full bg-brand px-2 py-0.5 text-xs hover:brightness-110"
+              onClick={moves.backToMain}
+              data-testid="breakout-back-header"
+            >
+              {tf("backToMain")}
+            </button>
+          )}
+          {hands.length > 0 && (
+            <button
+              className="shrink-0 rounded-full bg-amber-400 px-2 py-0.5 text-xs text-black"
+              onClick={() => setPanel("people")}
+              data-testid="hands-count"
+            >
+              ✋ {hands.length}
+            </button>
+          )}
+          {meta.captions && (
+            <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-xs" data-testid="captions-on">
+              CC
+            </span>
+          )}
           {meta.recording && (
             <span className="flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-xs" data-testid="recording-indicator">
               <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
@@ -160,7 +235,18 @@ export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInf
 
       <div className="flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1 p-2" data-testid="stage">
-          <Stage layout={layout} cameraTracks={cameraTracks} screenTracks={screenTracks} localIdentity={localParticipant.identity} />
+          {board.open ? (
+            <WhiteboardView board={board} />
+          ) : (
+            <Stage layout={layout} cameraTracks={cameraTracks} screenTracks={screenTracks} localIdentity={localParticipant.identity} />
+          )}
+          <ReactionOverlay items={reactions} />
+          {!captionsHidden && <CaptionsOverlay lines={captions.lines} />}
+          {meta.captions && captions.problem && !captionsHidden && (
+            <div className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-lg bg-black/70 px-3 py-1 text-xs">
+              {tf(captions.problem === "blocked" ? "captionsBlocked" : "captionsUnsupported")}
+            </div>
+          )}
           {isMod && <WaitingRoomNotice api={api} />}
           {toast && (
             <div className="absolute inset-x-0 top-3 mx-auto w-fit rounded-lg bg-red-600 px-3 py-2 text-sm" role="alert" data-testid="toast">
@@ -170,7 +256,22 @@ export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInf
         </div>
         {panel && (
           <div className="fixed inset-0 z-20 sm:static sm:z-auto">
-            {panel === "chat" ? (
+            {panel === "polls" ? (
+              <PollsPanel state={polls} onClose={() => setPanel(null)} />
+            ) : panel === "background" ? (
+              <BackgroundPanel effect={background} onClose={() => setPanel(null)} />
+            ) : panel === "breakout" ? (
+              <BreakoutPanel
+                meta={meta}
+                participants={participants}
+                localIdentity={localParticipant.identity}
+                isMod={isMod}
+                api={api}
+                moves={moves}
+                onClose={() => setPanel(null)}
+                onError={setToast}
+              />
+            ) : panel === "chat" ? (
               <ChatPanel
                 messages={messages}
                 participants={participants}
@@ -184,6 +285,8 @@ export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInf
                 localIdentity={localParticipant.identity}
                 myRole={myRole}
                 waitingRoom={!!meta.waitingRoom}
+                hands={hands.map((p) => p.identity)}
+                onLowerHand={(identity) => void toggleHand(identity)}
                 api={api}
                 onClose={() => setPanel(null)}
                 onError={setToast}
@@ -201,11 +304,85 @@ export function RoomView({ meetingId, info }: { meetingId: string; info: JoinInf
         unread={unread}
         participantCount={participants.length}
         onError={setToast}
-        canRecord={isMod && info.recordingAvailable !== false}
+        canRecord={isMod && info.recordingAvailable !== false && !moves.inBreakout}
         recording={!!meta.recording}
         onRecord={toggleRecording}
-        onLeave={() => (myRole === "host" ? setDialog("leave") : room.disconnect())}
+        onLeave={() => (myRole === "host" && !moves.inBreakout ? setDialog("leave") : room.disconnect())}
+        handRaised={handRaised}
+        onHand={() => void toggleHand()}
+        onReact={react}
+        whiteboardOpen={board.open}
+        whiteboardUnseen={board.unseen}
+        onWhiteboard={board.toggle}
+        pollsUnseen={polls.unseen}
+        more={[
+          {
+            label: tf("background"),
+            icon: <MoreIcons.ImageIcon size={18} />,
+            onClick: () => setPanel("background"),
+            active: background.choice.mode !== "none",
+            testId: "more-background",
+          },
+          ...(isMod
+            ? [
+                {
+                  label: meta.captions ? tf("captionsOffAll") : tf("captionsOnAll"),
+                  icon: <MoreIcons.Captions size={18} />,
+                  onClick: () => (meta.captions ? void toggleCaptionsForAll() : setDialog("captions")),
+                  active: !!meta.captions,
+                  testId: "more-captions",
+                },
+              ]
+            : []),
+          ...(meta.captions
+            ? [
+                {
+                  label: captionsHidden ? tf("captionsShow") : tf("captionsHide"),
+                  icon: <MoreIcons.Captions size={18} />,
+                  onClick: () => setCaptionsHidden((v) => !v),
+                  testId: "more-captions-view",
+                },
+              ]
+            : []),
+          ...(isMod || meta.breakout?.active || moves.inBreakout
+            ? [
+                {
+                  label: tf("breakouts"),
+                  icon: <MoreIcons.Split size={18} />,
+                  onClick: () => setPanel("breakout"),
+                  active: !!meta.breakout?.active || moves.inBreakout,
+                  testId: "more-breakout",
+                },
+              ]
+            : []),
+        ]}
       />
+      {moves.inviteDialog}
+      {dialog === "captions" && (
+        <Dialog
+          title={tf("captionsTitle")}
+          testId="captions-dialog"
+          actions={
+            <>
+              <button className="btn-secondary" onClick={() => setDialog(null)}>
+                {tr("cancel")}
+              </button>
+              <button
+                className="btn-primary"
+                onClick={() => {
+                  setDialog(null);
+                  void toggleCaptionsForAll();
+                }}
+                data-testid="captions-confirm"
+              >
+                {tf("captionsOnAll")}
+              </button>
+            </>
+          }
+        >
+          {tf("captionsText")}
+        </Dialog>
+      )}
       <RecordingConsent meta={meta} api={api} autoConsentFor={myRecordingId} />
       {dialog === "record" && (
         <Dialog

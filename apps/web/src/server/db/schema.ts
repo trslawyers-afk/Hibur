@@ -8,6 +8,10 @@ export const users = pgTable("users", {
   /** "free" | "pro" — see config/product.config.ts */
   plan: text("plan").notNull().default("free"),
   locale: text("locale").notNull().default("he"),
+  /** Personal branding shown on this user's meetings (Pro): "#rrggbb" */
+  brandColor: text("brand_color"),
+  /** Small logo as a data: URL (PNG/JPEG/WebP, max ~200KB) */
+  brandLogo: text("brand_logo"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

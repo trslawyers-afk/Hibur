@@ -12,6 +12,9 @@ export function ParticipantsPanel(props: {
   localIdentity: string;
   myRole: "host" | "cohost" | "participant";
   waitingRoom: boolean;
+  /** Identities with a raised hand, oldest first */
+  hands: string[];
+  onLowerHand: (identity: string) => void;
   api: Api;
   onClose: () => void;
   onError: (msg: string) => void;
@@ -51,13 +54,24 @@ export function ParticipantsPanel(props: {
         </div>
       )}
       <ul className="flex-1 divide-y overflow-y-auto">
-        {props.participants.map((p) => {
+        {[...props.participants]
+          .sort((a, b) => {
+            const ia = props.hands.indexOf(a.identity);
+            const ib = props.hands.indexOf(b.identity);
+            return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib);
+          })
+          .map((p) => {
           const { role } = parseMeta(p.metadata);
           const isMe = p.identity === props.localIdentity;
           return (
             <li key={p.identity} className="p-3 text-sm" data-testid="participant-row" data-name={p.name}>
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
+                  {props.hands.includes(p.identity) && (
+                    <span className="me-1" data-testid="hand-raised" aria-label={t("raiseHand")}>
+                      ✋
+                    </span>
+                  )}
                   <span className="truncate font-medium">{p.name || p.identity}</span>{" "}
                   {isMe && <span className="text-slate-500">{t("you")}</span>}
                   {role !== "participant" && (
@@ -71,6 +85,11 @@ export function ParticipantsPanel(props: {
                   {p.isCameraEnabled ? <Video size={16} /> : <VideoOff size={16} className="text-red-600" />}
                 </div>
               </div>
+              {isMod && !isMe && props.hands.includes(p.identity) && (
+                <button className="mt-2 rounded border px-2 py-0.5 text-xs hover:bg-slate-100" onClick={() => props.onLowerHand(p.identity)} data-testid="lower-hand">
+                  {t("lowerHand")}
+                </button>
+              )}
               {isMod && !isMe && role !== "host" && (
                 <div className="mt-2 flex flex-wrap gap-1">
                   {p.isMicrophoneEnabled && (

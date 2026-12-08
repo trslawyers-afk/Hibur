@@ -28,6 +28,8 @@ export interface PlanLimits {
   recording: boolean;
   /** האם מותר תמלול וסיכום אוטומטי */
   transcription: boolean;
+  /** האם מותר מיתוג אישי (לוגו וצבע בדף הפגישה) */
+  branding: boolean;
   /** מחיר חודשי בשקלים (לתצוגה בלבד; החיוב עצמו בשכבת התשלומים) */
   priceMonthlyIls: number;
 }
@@ -39,6 +41,7 @@ export const plans: Record<PlanId, PlanLimits> = {
     maxParticipants: 15,
     recording: false,
     transcription: false,
+    branding: false,
     priceMonthlyIls: 0,
   },
   pro: {
@@ -46,6 +49,7 @@ export const plans: Record<PlanId, PlanLimits> = {
     maxParticipants: 100,
     recording: true,
     transcription: true,
+    branding: true,
     priceMonthlyIls: 49,
   },
 };

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Mic, MicOff, Video, VideoOff } from "lucide-react";
 import type { JoinInfo } from "./MeetingClient";
+import { BrandLogo } from "./branding-context";
 
 export interface JoinChoices {
   audio: boolean;
@@ -130,6 +131,7 @@ export function PreJoin(props: {
       <main className="flex min-h-dvh items-center justify-center bg-slate-900 p-4">
         <div className="card flex max-w-md flex-col items-center gap-4 text-center" data-testid="waiting-screen">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-brand border-t-transparent" aria-hidden />
+          <BrandLogo className="max-h-14 max-w-48 object-contain" />
           <h1 className="text-xl font-bold">{t("waitingTitle")}</h1>
           <p className="text-slate-600">{t("waitingText", { title: props.title })}</p>
           <button className="btn-secondary" onClick={() => setWaiting(null)}>
@@ -172,6 +174,7 @@ export function PreJoin(props: {
         </div>
         <div className="flex flex-col justify-center gap-4">
           <div>
+            <BrandLogo className="mb-2 max-h-14 max-w-48 object-contain" />
             <p className="text-sm text-slate-500">{t("title")}</p>
             <h1 className="text-2xl font-bold" data-testid="meeting-title">{props.title}</h1>
           </div>

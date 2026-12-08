@@ -5,7 +5,7 @@ import type { Meeting, User } from "@/server/db/schema";
 import { generateMeetingId } from "@/lib/ids";
 import { computeEndsAt, decideJoin, limitsForPlan } from "@/lib/limits";
 import { hashPassword, verifyPassword } from "@/server/password";
-import { createJoinToken, livekitConfigured, roomService, type Role } from "@/server/livekit";
+import { createJoinToken, deleteBreakoutRooms, livekitConfigured, roomService, type Role } from "@/server/livekit";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { env } from "@/server/env";
 
@@ -258,6 +258,7 @@ export async function reapExpiredMeetings(now = new Date()): Promise<number> {
     } catch {
       /* room may already be gone */
     }
+    await deleteBreakoutRooms(m.id).catch(() => {});
     await db.update(schema.meetings).set({ startedAt: null, endsAt: null }).where(eq(schema.meetings.id, m.id));
   }
   return expired.length;

@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import { useLocalParticipant, useParticipantInfo, useRoomInfo } from "@livekit/components-react";
 import { parseMeta } from "./chat";
+import type { BreakoutState } from "@/lib/breakout";
 
 export interface RoomMetaClient {
   title?: string;
@@ -10,6 +11,12 @@ export interface RoomMetaClient {
   recording?: boolean;
   recordingId?: string | null;
   waitingRoom?: boolean;
+  captions?: boolean;
+  breakout?: BreakoutState;
+  /** Set when this is a breakout room */
+  breakoutOf?: string;
+  breakoutName?: string;
+  closing?: boolean;
 }
 
 export function useRoomMeta(): RoomMetaClient {
