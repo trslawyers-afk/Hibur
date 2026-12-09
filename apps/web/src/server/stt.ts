@@ -17,7 +17,7 @@ const NOTHING = /^[\s"'.\-–—…]*(\[?(no speech|silence|inaudible|empty|אי
 /** Turns a short WAV clip of one participant's speech into text (Gemini generateContent) */
 export async function transcribeClip(wav: Buffer, locale: string): Promise<string> {
   const base = env.STT_API_URL.replace(/\/+$/, "");
-  const res = await withModelFallback(base, env.STT_MODEL, (model) => fetch(`${base}/models/${encodeURIComponent(model)}:generateContent`, {
+  const res = await withModelFallback(base, env.STT_MODEL, (model, signal) => fetch(`${base}/models/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": env.STT_API_KEY },
     body: JSON.stringify({
@@ -28,8 +28,8 @@ export async function transcribeClip(wav: Buffer, locale: string): Promise<strin
       ],
       generationConfig: { temperature: 0, maxOutputTokens: 400 },
     }),
-    signal: AbortSignal.timeout(12_000),
-  }), "speech-to-text");
+    signal,
+  }), "speech-to-text", { timeoutMs: 5_000, extra: [env.SUMMARY_MODEL], maxTries: 3 });
   const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
   const text = (data.candidates?.[0]?.content?.parts ?? [])
     .map((p) => p.text ?? "")

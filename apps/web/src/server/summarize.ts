@@ -10,7 +10,7 @@ export function summarizerConfigured(): boolean {
 
 async function chat(system: string, user: string): Promise<string> {
   const base = env.SUMMARY_API_URL.replace(/\/+$/, "");
-  const res = await withModelFallback(base, env.SUMMARY_MODEL, (model) => fetch(`${base}/chat/completions`, {
+  const res = await withModelFallback(base, env.SUMMARY_MODEL, (model, signal) => fetch(`${base}/chat/completions`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -25,8 +25,8 @@ async function chat(system: string, user: string): Promise<string> {
         { role: "user", content: user },
       ],
     }),
-    signal: AbortSignal.timeout(240_000),
-  }), "summary API");
+    signal,
+  }), "summary API", { timeoutMs: 240_000 });
   const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const content = data.choices?.[0]?.message?.content;
   if (!content) throw new Error("summary API returned no text");

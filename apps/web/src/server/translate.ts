@@ -18,7 +18,7 @@ export async function translateLine(text: string, to: string): Promise<string> {
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
   const base = env.SUMMARY_API_URL.replace(/\/+$/, "");
-  const res = await withModelFallback(base, env.SUMMARY_MODEL, (model) => fetch(`${base}/chat/completions`, {
+  const res = await withModelFallback(base, env.SUMMARY_MODEL, (model, signal) => fetch(`${base}/chat/completions`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -36,8 +36,8 @@ export async function translateLine(text: string, to: string): Promise<string> {
         { role: "user", content: text },
       ],
     }),
-    signal: AbortSignal.timeout(10_000),
-  }), "translate");
+    signal,
+  }), "translate", { timeoutMs: 6_000, maxTries: 3 });
   const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const out = (data.choices?.[0]?.message?.content ?? "").trim().slice(0, 800);
   if (!out) throw new Error("empty translation");
