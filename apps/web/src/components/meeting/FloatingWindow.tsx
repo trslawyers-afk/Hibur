@@ -133,48 +133,161 @@ type PipVideo = HTMLVideoElement & {
 /** The person to show while floating: whoever speaks, else the first other participant with video */
 function pickFloat(tracks: TrackReferenceOrPlaceholder[], speakingIds: string[], me: string) {
   const others = tracks.filter((tr) => tr.participant.identity !== me);
-  const withVideo = (tr: TrackReferenceOrPlaceholder) =>
-    isTrackReference(tr) && !tr.publication.isMuted && !!tr.publication.track?.mediaStreamTrack;
   for (const id of speakingIds) {
     const tr = others.find((o) => o.participant.identity === id);
     if (tr) return tr;
   }
-  return others.find(withVideo) ?? others[0];
+  return others.find((tr) => !!liveTrack(tr)) ?? others[0];
 }
 
-/** A still picture with the speaker's initials, for someone whose camera is off */
-function avatarStream(canvas: HTMLCanvasElement, name: string): MediaStream {
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#0f172a";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--brand").trim() || "#2563eb";
-  ctx.beginPath();
-  ctx.arc(canvas.width / 2, canvas.height / 2 - 14, 52, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#fff";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = "bold 40px Arial, sans-serif";
-  ctx.fillText(initials(name), canvas.width / 2, canvas.height / 2 - 14);
-  ctx.font = "22px Arial, sans-serif";
-  ctx.fillText(name.slice(0, 30), canvas.width / 2, canvas.height - 34);
-  return canvas.captureStream(1);
+function liveTrack(tr: TrackReferenceOrPlaceholder | undefined): MediaStreamTrack | undefined {
+  if (!tr || !isTrackReference(tr) || tr.publication.isMuted) return undefined;
+  const t = tr.publication.track?.mediaStreamTrack;
+  return t && t.readyState === "live" ? t : undefined;
+}
+
+/** A hidden video that plays one participant's camera, to draw from */
+function sourceVideo(): HTMLVideoElement {
+  const v = document.createElement("video");
+  v.muted = true;
+  v.autoplay = true;
+  v.playsInline = true;
+  v.setAttribute("playsinline", "");
+  hide(v);
+  document.body.appendChild(v);
+  return v;
+}
+
+/** Must be on the page (and "visible") for phones to play and float it, but nobody needs to see it */
+function hide(el: HTMLElement) {
+  Object.assign(el.style, {
+    position: "fixed",
+    bottom: "0",
+    left: "0",
+    width: "64px",
+    height: "36px",
+    opacity: "0.01",
+    pointerEvents: "none",
+    zIndex: "-1",
+  });
+}
+
+function setSource(v: HTMLVideoElement, track: MediaStreamTrack | undefined) {
+  const current = (v.srcObject as MediaStream | null)?.getVideoTracks()[0];
+  if (current === track) return;
+  v.srcObject = track ? new MediaStream([track]) : null;
+  if (track) void v.play().catch(() => undefined);
+}
+
+/** Draws a video to fill the box (cropping the sides), or the person's initials when there is none */
+function drawPerson(
+  ctx: CanvasRenderingContext2D,
+  v: HTMLVideoElement,
+  hasVideo: boolean,
+  name: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  brand: string,
+) {
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(x, y, w, h);
+  if (hasVideo && v.videoWidth > 0) {
+    const scale = Math.max(w / v.videoWidth, h / v.videoHeight);
+    const sw = w / scale;
+    const sh = h / scale;
+    ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, x, y, w, h);
+  } else {
+    const r = Math.min(w, h) * 0.22;
+    ctx.fillStyle = brand;
+    ctx.beginPath();
+    ctx.arc(x + w / 2, y + h / 2, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `bold ${Math.round(r * 0.8)}px Arial, sans-serif`;
+    ctx.fillText(initials(name), x + w / 2, y + h / 2);
+  }
+  if (name) {
+    ctx.font = `${Math.max(14, Math.round(h * 0.07))}px Arial, sans-serif`;
+    const tw = Math.min(ctx.measureText(name).width + 12, w - 8);
+    const lh = Math.max(20, Math.round(h * 0.1));
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.fillRect(x + 4, y + h - lh - 4, tw, lh);
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(name, x + 10, y + h - lh / 2 - 4, tw - 12);
+  }
+}
+
+/** A clock that keeps ticking while the app is in the background (page timers slow down there) */
+function backgroundTicker(fps: number, tick: () => void): () => void {
+  try {
+    const src = `setInterval(() => postMessage(0), ${Math.round(1000 / fps)});`;
+    const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+    const w = new Worker(url);
+    w.onmessage = tick;
+    return () => {
+      w.terminate();
+      URL.revokeObjectURL(url);
+    };
+  } catch {
+    const id = window.setInterval(tick, 1000 / fps);
+    return () => window.clearInterval(id);
+  }
 }
 
 /**
  * Phones (and browsers without the floating window): one video of the meeting that floats over
- * other apps when I leave the meeting. It shows whoever is speaking. iPhones float it by
- * themselves when the app is left (autopictureinpicture); elsewhere the browser asks the page
- * (media session), or I tap "Floating window" in the "More" menu.
+ * other apps when I leave the meeting: whoever is speaking, with me in a small box in the corner
+ * (just me while I am alone). iPhones float it by themselves when the app is left
+ * (autopictureinpicture); elsewhere the browser asks the page (media session), or I tap
+ * "Floating window" in the "More" menu.
  */
-export function useVideoFloat(enabled: boolean, tracks: TrackReferenceOrPlaceholder[], me: string) {
+export function useVideoFloat(enabled: boolean, tracks: TrackReferenceOrPlaceholder[], me: string, myName: string) {
   const videoRef = useRef<PipVideo | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sources = useRef<{ other: HTMLVideoElement; self: HTMLVideoElement } | null>(null);
+  const scene = useRef({ otherName: "", otherVideo: false, selfVideo: false, alone: true, myName });
   const [floating, setFloating] = useState(false);
   const speaking = useSpeakingParticipants();
 
   useEffect(() => {
     if (!enabled) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 360;
+    const ctx = canvas.getContext("2d")!;
+    const other = sourceVideo();
+    const self = sourceVideo();
+    sources.current = { other, self };
+    const brand = getComputedStyle(document.documentElement).getPropertyValue("--brand").trim() || "#2563eb";
+
+    const draw = () => {
+      const s = scene.current;
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, W, H);
+      if (s.alone) {
+        drawPerson(ctx, self, s.selfVideo, s.myName, 0, 0, W, H, brand);
+        return;
+      }
+      drawPerson(ctx, other, s.otherVideo, s.otherName, 0, 0, W, H, brand);
+      // Me, small, in the corner
+      const w = Math.round(W * 0.3);
+      const h = Math.round((w * 9) / 16);
+      const x = W - w - 10;
+      const y = H - h - 10;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+      drawPerson(ctx, self, s.selfVideo, "", x, y, w, h, brand);
+    };
+    draw();
+    const stopTicker = backgroundTicker(15, draw);
+
     const v = document.createElement("video") as PipVideo;
     v.muted = true;
     v.autoplay = true;
@@ -183,50 +296,42 @@ export function useVideoFloat(enabled: boolean, tracks: TrackReferenceOrPlacehol
     v.setAttribute("autopictureinpicture", "");
     v.autoPictureInPicture = true;
     v.dataset.testid = "float-video";
-    // Must be on the page (and "visible") for the phone to float it, but nobody needs to see it here
-    Object.assign(v.style, {
-      position: "fixed",
-      bottom: "0",
-      left: "0",
-      width: "64px",
-      height: "36px",
-      opacity: "0.01",
-      pointerEvents: "none",
-      zIndex: "-1",
-    });
+    hide(v);
     const on = () => setFloating(true);
     const off = () => setFloating(false);
     v.addEventListener("enterpictureinpicture", on);
     v.addEventListener("leavepictureinpicture", off);
     v.addEventListener("webkitpresentationmodechanged", () => setFloating(v.webkitPresentationMode === "picture-in-picture"));
     document.body.appendChild(v);
+    v.srcObject = canvas.captureStream(15);
+    void v.play().catch(() => undefined);
     videoRef.current = v;
-    const c = document.createElement("canvas");
-    c.width = 480;
-    c.height = 270;
-    canvasRef.current = c;
+
     return () => {
+      stopTicker();
       if (document.pictureInPictureElement === v) void document.exitPictureInPicture().catch(() => undefined);
-      v.srcObject = null;
-      v.remove();
+      for (const el of [v, other, self]) {
+        el.srcObject = null;
+        el.remove();
+      }
       videoRef.current = null;
-      canvasRef.current = null;
+      sources.current = null;
     };
   }, [enabled]);
 
   const speakingIds = useMemo(() => speaking.map((p) => p.identity), [speaking]);
   const pick = enabled ? pickFloat(tracks, speakingIds, me) : undefined;
-  const mediaTrack =
-    pick && isTrackReference(pick) && !pick.publication.isMuted ? pick.publication.track?.mediaStreamTrack : undefined;
-  const name = pick ? pick.participant.name || pick.participant.identity : "";
+  const otherTrack = liveTrack(pick);
+  const selfTrack = enabled ? liveTrack(tracks.find((tr) => tr.participant.identity === me)) : undefined;
+  const otherName = pick ? pick.participant.name || pick.participant.identity : "";
 
   useEffect(() => {
-    const v = videoRef.current;
-    const c = canvasRef.current;
-    if (!v || !c) return;
-    v.srcObject = mediaTrack ? new MediaStream([mediaTrack]) : avatarStream(c, name || "…");
-    void v.play().catch(() => undefined);
-  }, [mediaTrack, name, enabled]);
+    scene.current = { otherName, otherVideo: !!otherTrack, selfVideo: !!selfTrack, alone: !pick, myName };
+    const s = sources.current;
+    if (!s) return;
+    setSource(s.other, otherTrack);
+    setSource(s.self, selfTrack);
+  }, [otherTrack, selfTrack, otherName, pick, myName, enabled]);
 
   const toggle = useCallback(async (): Promise<boolean> => {
     const v = videoRef.current;
@@ -328,6 +433,8 @@ export function FloatingView(props: {
 
   const cols = tiles.length <= 1 ? "grid-cols-1" : "grid-cols-2";
   // A small preview of what I am sharing, so I can see what the others see
+  // Me, small, in the corner (as in the meeting)
+  const myCamera = props.cameraTracks.find((tr) => tr.participant.identity === localParticipant.identity);
   const myScreen = props.screenTracks.find((tr) => tr.participant.identity === localParticipant.identity && isTrackReference(tr));
 
   return createPortal(
@@ -345,13 +452,30 @@ export function FloatingView(props: {
         </div>
       )}
       {tiles.length > 0 ? (
-        <div className={`grid min-h-0 flex-1 gap-1.5 ${cols}`}>
+        <div className={`relative grid min-h-0 flex-1 gap-1.5 ${cols}`}>
+          {myCamera && isTrackReference(myCamera) && isCameraEnabled && (
+            <div
+              className="absolute bottom-1 end-1 z-10 aspect-video w-1/3 overflow-hidden rounded-md border-2 border-white bg-black"
+              data-testid="float-self"
+            >
+              <VideoTrack trackRef={myCamera} className="h-full w-full object-cover" />
+            </div>
+          )}
           {tiles.map((tr) => (
             <FloatTile key={`${tr.participant.identity}`} trackRef={tr} />
           ))}
         </div>
       ) : (
-        <div className="flex flex-1 items-center justify-center text-center text-sm text-slate-300">{tf("floatAlone")}</div>
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg bg-slate-800 text-center text-sm text-slate-300">
+          {myCamera && isTrackReference(myCamera) && isCameraEnabled ? (
+            <>
+              <VideoTrack trackRef={myCamera} className="h-full w-full object-cover" data-testid="float-self" />
+              <span className="absolute top-1 start-1 rounded bg-black/60 px-1.5 text-[11px]">{tf("floatAlone")}</span>
+            </>
+          ) : (
+            tf("floatAlone")
+          )}
+        </div>
       )}
       <div className="flex items-center justify-center gap-2">
         <FloatButton

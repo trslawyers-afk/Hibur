@@ -1,4 +1,5 @@
 import { env } from "@/server/env";
+import { withModelFallback } from "@/server/model-fallback";
 import { CAPTION_LANGUAGES } from "@/lib/languages";
 
 /** Translation uses the same chat model as summaries (a free Gemini key, or the local Ollama) */
@@ -16,14 +17,15 @@ export async function translateLine(text: string, to: string): Promise<string> {
   const key = `${to}|${text}`;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
-  const res = await fetch(`${env.SUMMARY_API_URL.replace(/\/+$/, "")}/chat/completions`, {
+  const base = env.SUMMARY_API_URL.replace(/\/+$/, "");
+  const res = await withModelFallback(base, env.SUMMARY_MODEL, (model) => fetch(`${base}/chat/completions`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       ...(env.SUMMARY_API_KEY ? { authorization: `Bearer ${env.SUMMARY_API_KEY}` } : {}),
     },
     body: JSON.stringify({
-      model: env.SUMMARY_MODEL,
+      model,
       temperature: 0,
       max_tokens: 400,
       messages: [
@@ -34,9 +36,8 @@ export async function translateLine(text: string, to: string): Promise<string> {
         { role: "user", content: text },
       ],
     }),
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) throw new Error(`translate ${res.status}`);
+    signal: AbortSignal.timeout(10_000),
+  }), "translate");
   const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const out = (data.choices?.[0]?.message?.content ?? "").trim().slice(0, 800);
   if (!out) throw new Error("empty translation");

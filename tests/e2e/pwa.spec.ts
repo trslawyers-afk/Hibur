@@ -76,6 +76,8 @@ test("always floating: turned on once, the floating window opens in every meetin
   await page.getByTestId("toggle-more").click();
   await page.getByTestId("more-float-always").click();
   await expect.poll(() => inFloat<number>(page, 'return doc.querySelectorAll("[data-testid=float-tile]").length')).toBe(1);
+  // I see myself too, small, in the corner
+  await expect.poll(() => inFloat<boolean>(page, 'return !!doc.querySelector("[data-testid=float-self] video, video[data-testid=float-self]")')).toBe(true);
 
   // Next time: the first click in the meeting opens it by itself, and it stays
   await page.reload();
@@ -100,7 +102,21 @@ test("phones: the speaker's video is ready to float over other apps", async ({ p
 
   const video = page.getByTestId("float-video");
   await expect(video).toHaveAttribute("autopictureinpicture", "");
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth)).toBe(640);
+  // The speaker fills it, and I am in a small framed box in the corner
+  const pixel = (x: number, y: number) =>
+    video.evaluate(
+      (v: HTMLVideoElement, [px, py]) => {
+        const c = document.createElement("canvas");
+        c.width = v.videoWidth;
+        c.height = v.videoHeight;
+        const ctx = c.getContext("2d")!;
+        ctx.drawImage(v, 0, 0);
+        return Array.from(ctx.getImageData(px, py, 1, 1).data.slice(0, 3));
+      },
+      [x, y],
+    );
+  await expect.poll(() => pixel(437, 300)).toEqual([255, 255, 255]);
   await expect(page.getByTestId("more-float-always")).toHaveCount(0);
 
   await page.getByTestId("toggle-more").click();

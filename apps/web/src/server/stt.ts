@@ -1,4 +1,5 @@
 import { env } from "@/server/env";
+import { withModelFallback } from "@/server/model-fallback";
 
 /** Is a speech-to-text model configured? (STT_API_KEY, filled from GEMINI_API_KEY when hosted) */
 export function sttConfigured(): boolean {
@@ -15,8 +16,8 @@ const NOTHING = /^[\s"'.\-–—…]*(\[?(no speech|silence|inaudible|empty|אי
 
 /** Turns a short WAV clip of one participant's speech into text (Gemini generateContent) */
 export async function transcribeClip(wav: Buffer, locale: string): Promise<string> {
-  const url = `${env.STT_API_URL.replace(/\/+$/, "")}/models/${encodeURIComponent(env.STT_MODEL)}:generateContent`;
-  const res = await fetch(url, {
+  const base = env.STT_API_URL.replace(/\/+$/, "");
+  const res = await withModelFallback(base, env.STT_MODEL, (model) => fetch(`${base}/models/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": env.STT_API_KEY },
     body: JSON.stringify({
@@ -27,9 +28,8 @@ export async function transcribeClip(wav: Buffer, locale: string): Promise<strin
       ],
       generationConfig: { temperature: 0, maxOutputTokens: 400 },
     }),
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!res.ok) throw new Error(`speech-to-text ${res.status}`);
+    signal: AbortSignal.timeout(12_000),
+  }), "speech-to-text");
   const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
   const text = (data.candidates?.[0]?.content?.parts ?? [])
     .map((p) => p.text ?? "")

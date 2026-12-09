@@ -1,4 +1,5 @@
 import { env } from "@/server/env";
+import { withModelFallback } from "@/server/model-fallback";
 import type { MeetingSummary } from "@/server/db/schema";
 import { chunkText, parseSummary, summaryPrompt } from "@/lib/notes";
 
@@ -8,14 +9,15 @@ export function summarizerConfigured(): boolean {
 }
 
 async function chat(system: string, user: string): Promise<string> {
-  const res = await fetch(`${env.SUMMARY_API_URL.replace(/\/+$/, "")}/chat/completions`, {
+  const base = env.SUMMARY_API_URL.replace(/\/+$/, "");
+  const res = await withModelFallback(base, env.SUMMARY_MODEL, (model) => fetch(`${base}/chat/completions`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       ...(env.SUMMARY_API_KEY ? { authorization: `Bearer ${env.SUMMARY_API_KEY}` } : {}),
     },
     body: JSON.stringify({
-      model: env.SUMMARY_MODEL,
+      model,
       temperature: 0.2,
       response_format: { type: "json_object" },
       messages: [
@@ -24,8 +26,7 @@ async function chat(system: string, user: string): Promise<string> {
       ],
     }),
     signal: AbortSignal.timeout(240_000),
-  });
-  if (!res.ok) throw new Error(`summary API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  }), "summary API");
   const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const content = data.choices?.[0]?.message?.content;
   if (!content) throw new Error("summary API returned no text");

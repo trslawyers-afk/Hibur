@@ -422,7 +422,8 @@
     "translateText": "Choose a language and the other participants' captions are shown to you in it. This setting is just for you.",
     "translateOff": "No translation (speaker's language)",
     "translatePrivacy": "Each finished sentence is sent to Google Gemini for automatic translation, so there is a short delay.",
-    "floatAlways": "Always floating window (in every meeting)"
+    "floatAlways": "Always floating window (in every meeting)",
+    "captionsServerBusy": "The captions service (Google Gemini) is not answering right now, so your speech is not captioned. Still trying."
   },
   "background": {
     "title": "Background",

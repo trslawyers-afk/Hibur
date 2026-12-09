@@ -95,6 +95,8 @@ export function RoomView({
   const [captionsHidden, setCaptionsHidden] = useState(false);
   // While the host saves the transcript, my own final caption lines are sent to the server
   // Phones send short clips of their speech to the server, which turns them into text
+  const speechFailures = useRef(0);
+  const speechWarned = useRef(false);
   const speechUpload = useCallback(
     async (wav: Blob) => {
       const res = await fetch(`/api/meetings/${meetingId}/speech?lang=${locale === "en" ? "en" : "he"}`, {
@@ -102,10 +104,19 @@ export function RoomView({
         headers: { "content-type": "audio/wav", authorization: `Bearer ${info.token}` },
         body: wav,
       });
-      if (!res.ok) return "";
+      if (!res.ok) {
+        // Tell me once if my speech keeps failing to turn into text
+        speechFailures.current++;
+        if (speechFailures.current === 3 && !speechWarned.current) {
+          speechWarned.current = true;
+          setToast(tf("captionsServerBusy"));
+        }
+        return "";
+      }
+      speechFailures.current = 0;
       return ((await res.json()) as { text?: string }).text ?? "";
     },
-    [meetingId, info.token, locale],
+    [meetingId, info.token, locale, tf],
   );
   // Each participant may read the captions in their own language (remembered on this device)
   const [captionLang, setCaptionLang] = useState("");
@@ -271,7 +282,7 @@ export function RoomView({
 
   const cameraTracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }], { onlySubscribed: false });
   const screenTracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], { onlySubscribed: false });
-  const videoFloat = useVideoFloat(videoPip && !floating.supported, cameraTracks, localParticipant.identity);
+  const videoFloat = useVideoFloat(videoPip && !floating.supported, cameraTracks, localParticipant.identity, localParticipant.name || "");
   const toggleVideoFloat = videoFloat.toggle;
   useEffect(() => {
     videoFloatRef.current = () => void toggleVideoFloat();
