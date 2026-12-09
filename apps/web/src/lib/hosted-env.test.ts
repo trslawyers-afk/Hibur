@@ -46,7 +46,7 @@ describe("hosted summaries", () => {
     expect(out.SUMMARY_MODEL).toBe("gemini-3.8-flash");
     // The same key gives phones their captions
     expect(out.STT_API_KEY).toBe("abc");
-    expect(out.STT_MODEL).toBe("gemini-3.8-flash");
+    expect(out.STT_MODEL).toBe("gemini-flash-lite-latest");
   });
   it("keeps explicit settings", () => {
     const out = hostedDefaults({ GEMINI_API_KEY: "abc", SUMMARY_API_URL: "http://x/v1" });

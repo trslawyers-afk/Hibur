@@ -31,7 +31,8 @@ export function hostedDefaults(e: Env): Env {
   // The same key turns phone speech into captions
   if (e.GEMINI_API_KEY && !e.STT_API_KEY) {
     out.STT_API_KEY = e.GEMINI_API_KEY.trim();
-    out.STT_MODEL ??= e.SUMMARY_MODEL || "gemini-3.8-flash";
+    // The light model answers fastest, which matters for live captions
+    out.STT_MODEL ??= e.STT_MODEL || "gemini-flash-lite-latest";
   }
   if (e.VERCEL) {
     const host = e.VERCEL_PROJECT_PRODUCTION_URL || e.VERCEL_URL;

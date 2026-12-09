@@ -68,7 +68,8 @@ function wavFile(samples: Float32Array): Blob {
 
 /**
  * Listens to my microphone and cuts my speech into short clips (a clip ends after a short pause,
- * or after 10 seconds), so only speech is sent, never silence.
+ * or after 5 seconds, so captions keep up with someone who talks without stopping), so only
+ * speech is sent, never silence.
  */
 function listenForSpeech(track: MediaStreamTrack, onClip: (wav: Blob) => void): () => void {
   const ctx = new AudioContext();
@@ -108,8 +109,8 @@ function listenForSpeech(track: MediaStreamTrack, onClip: (wav: Blob) => void): 
     clip.push(...down);
     if (loud) loudMs += ms;
     quietMs = loud ? 0 : quietMs + ms;
-    const tooLong = clip.length >= RATE * 10;
-    if (quietMs >= 800 || tooLong) {
+    const tooLong = clip.length >= RATE * 5;
+    if (quietMs >= 600 || tooLong) {
       // A click or a cough is not speech
       if (loudMs >= 300) onClip(wavFile(Float32Array.from(clip)));
       talking = tooLong && loud;
@@ -150,6 +151,8 @@ export interface CaptionTranslation {
 
 const MAX_CAPTION = 300;
 const SHOW_FOR_MS = 7_000;
+/** The longest a spoken clip may hold up the ones after it */
+const CLIP_WAIT_MS = 8_000;
 
 /**
  * Live captions. When the host turns them on, every participant's own browser turns their speech
@@ -230,18 +233,43 @@ export function useCaptions(
       const track = localParticipant.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack;
       if (!track) return;
       setProblem(null);
-      let queue = Promise.resolve();
-      const stop = listenForSpeech(track, (wav) => {
-        // One at a time, so the lines arrive in order
-        queue = queue.then(async () => {
-          const text = (await uploadRef.current?.(wav).catch(() => ""))?.trim();
-          if (!text) return;
+      // Clips are turned into text side by side (a slow one does not hold up the rest), and shown
+      // in the order they were spoken. A clip that takes too long is skipped, so captions stay in time.
+      let sent = 0;
+      let shown = 0;
+      const ready = new Map<number, string>();
+      const timers = new Set<number>();
+      const flush = () => {
+        while (ready.has(shown + 1)) {
+          shown++;
+          const text = ready.get(shown)!;
+          ready.delete(shown);
+          if (!text) continue;
           show(localParticipant.identity, localParticipant.name || "", text);
           void send({ x: text.slice(-MAX_CAPTION), f: 1 }, { lossy: false });
           finalCb.current?.(text);
-        });
+        }
+      };
+      const done = (n: number, text: string) => {
+        if (n <= shown || ready.has(n)) return;
+        ready.set(n, text);
+        flush();
+      };
+      const stop = listenForSpeech(track, (wav) => {
+        const n = ++sent;
+        void (uploadRef.current?.(wav) ?? Promise.resolve(""))
+          .catch(() => "")
+          .then((text) => done(n, (text ?? "").trim()));
+        const timer = window.setTimeout(() => {
+          timers.delete(timer);
+          done(n, "");
+        }, CLIP_WAIT_MS);
+        timers.add(timer);
       });
-      return stop;
+      return () => {
+        stop();
+        timers.forEach((t) => window.clearTimeout(t));
+      };
     }
     if (!Rec) {
       setProblem("unsupported");
