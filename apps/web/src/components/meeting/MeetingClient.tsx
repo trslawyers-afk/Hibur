@@ -62,7 +62,8 @@ function MeetingPhases(props: { meetingId: string; title: string; needsPassword:
 
   const roomOptions = useMemo<RoomOptions>(
     () => ({
-      adaptiveStream: true,
+      // Video keeps coming while the app is in the background, so the floating window shows it
+      adaptiveStream: { pauseVideoInBackground: false },
       dynacast: true,
       videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
       publishDefaults: { simulcast: true },

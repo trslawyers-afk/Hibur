@@ -64,3 +64,46 @@ test("floating window opens with screen sharing, controls the meeting, closes wh
   await page.getByTestId("more-float").click();
   await expect.poll(() => inFloat<boolean>(page, "return true")).toBe(null);
 });
+
+test("always floating: turned on once, the floating window opens in every meeting", async ({ page, browser }) => {
+  await registerHost(page, "מארח");
+  const id = await createMeeting(page);
+  await joinMeeting(page, id);
+  const guest = await newGuest(browser);
+  await joinMeeting(guest, id, "Dana");
+  await expectTiles(page, 2);
+
+  await page.getByTestId("toggle-more").click();
+  await page.getByTestId("more-float-always").click();
+  await expect.poll(() => inFloat<number>(page, 'return doc.querySelectorAll("[data-testid=float-tile]").length')).toBe(1);
+
+  // Next time: the first click in the meeting opens it by itself, and it stays
+  await page.reload();
+  await page.getByTestId("join-button").click();
+  await expectTiles(page, 2);
+  expect(await inFloat<boolean>(page, "return true")).toBe(null);
+  await page.getByTestId("toggle-mic").click();
+  await expect.poll(() => inFloat<number>(page, 'return doc.querySelectorAll("[data-testid=float-tile]").length')).toBe(1);
+});
+
+test("phones: the speaker's video is ready to float over other apps", async ({ page, browser }) => {
+  // A phone browser has no floating window, only video picture-in-picture
+  await page.addInitScript(() => {
+    delete (window as unknown as { documentPictureInPicture?: unknown }).documentPictureInPicture;
+  });
+  await registerHost(page, "מארח");
+  const id = await createMeeting(page);
+  await joinMeeting(page, id);
+  const guest = await newGuest(browser);
+  await joinMeeting(guest, id, "Dana");
+  await expectTiles(page, 2);
+
+  const video = page.getByTestId("float-video");
+  await expect(video).toHaveAttribute("autopictureinpicture", "");
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0);
+  await expect(page.getByTestId("more-float-always")).toHaveCount(0);
+
+  await page.getByTestId("toggle-more").click();
+  await page.getByTestId("more-float").click();
+  await expect.poll(() => page.evaluate(() => (document.pictureInPictureElement as HTMLElement | null)?.dataset.testid ?? null)).toBe("float-video");
+});

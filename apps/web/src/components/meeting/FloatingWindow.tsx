@@ -18,7 +18,8 @@ import { Mic, MicOff, MonitorUp, MonitorX, Video, VideoOff } from "lucide-react"
 /**
  * Floating window: a small always-on-top window (Document Picture-in-Picture) that stays over
  * every other app, with the other participants' video and the main controls.
- * Opens by itself when I start sharing my screen, and from the "More" menu at any time.
+ * Opens by itself when I start sharing my screen or switch to another tab, from the "More" menu at
+ * any time, and at the start of every meeting with "Always floating" (on by default in the app).
  * Chrome and Edge on computers support it; elsewhere the "More" menu offers the browser's
  * plain video picture-in-picture instead.
  */
@@ -58,7 +59,7 @@ function copyStyles(from: Document, to: Document) {
   if (inline) to.documentElement.setAttribute("style", inline);
 }
 
-export function useFloatingWindow(title: string) {
+export function useFloatingWindow(title: string, fallback?: () => void) {
   const [win, setWin] = useState<Window | null>(null);
   const [supported, setSupported] = useState(false);
   const titleRef = useRef(title);
@@ -87,11 +88,17 @@ export function useFloatingWindow(title: string) {
     setWin(null);
   }, []);
 
-  // Chrome can open it by itself when I switch to another tab during the meeting
+  // The browser may open it by itself when I leave the meeting's tab or app during the meeting.
+  // Where there is no floating window (phones), the meeting's video floats instead.
+  const fallbackRef = useRef(fallback);
+  fallbackRef.current = fallback;
   useEffect(() => {
-    if (!documentPiP() || !("mediaSession" in navigator)) return;
+    if (!("mediaSession" in navigator)) return;
     try {
-      navigator.mediaSession.setActionHandler("enterpictureinpicture" as MediaSessionAction, () => void open());
+      navigator.mediaSession.setActionHandler("enterpictureinpicture" as MediaSessionAction, () => {
+        if (documentPiP()) void open();
+        else fallbackRef.current?.();
+      });
     } catch {
       /* not supported in this browser */
     }
@@ -110,24 +117,135 @@ export function useFloatingWindow(title: string) {
   return { supported, win, open, close };
 }
 
-/** Where there is no floating window: put a participant's video in the browser's own picture-in-picture */
+/** Where there is no floating window (phones): the browser's own video picture-in-picture */
 export function videoPipSupported(): boolean {
-  return typeof document !== "undefined" && !!document.pictureInPictureEnabled;
+  if (typeof document === "undefined") return false;
+  const v = document.createElement("video") as HTMLVideoElement & { webkitSupportsPresentationMode?: (m: string) => boolean };
+  return !!document.pictureInPictureEnabled || !!v.webkitSupportsPresentationMode?.("picture-in-picture");
 }
 
-export async function openVideoPip(): Promise<boolean> {
-  const videos = Array.from(
-    document.querySelectorAll<HTMLVideoElement>('video[data-lk-local-participant="false"][data-lk-source="camera"]'),
-  );
-  const video = videos.find((v) => v.readyState >= 2) ?? videos[0];
-  if (!video) return false;
-  try {
-    if (document.pictureInPictureElement) await document.exitPictureInPicture();
-    else await video.requestPictureInPicture();
-    return true;
-  } catch {
-    return false;
+type PipVideo = HTMLVideoElement & {
+  autoPictureInPicture?: boolean;
+  webkitSetPresentationMode?: (mode: string) => void;
+  webkitPresentationMode?: string;
+};
+
+/** The person to show while floating: whoever speaks, else the first other participant with video */
+function pickFloat(tracks: TrackReferenceOrPlaceholder[], speakingIds: string[], me: string) {
+  const others = tracks.filter((tr) => tr.participant.identity !== me);
+  const withVideo = (tr: TrackReferenceOrPlaceholder) =>
+    isTrackReference(tr) && !tr.publication.isMuted && !!tr.publication.track?.mediaStreamTrack;
+  for (const id of speakingIds) {
+    const tr = others.find((o) => o.participant.identity === id);
+    if (tr) return tr;
   }
+  return others.find(withVideo) ?? others[0];
+}
+
+/** A still picture with the speaker's initials, for someone whose camera is off */
+function avatarStream(canvas: HTMLCanvasElement, name: string): MediaStream {
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--brand").trim() || "#2563eb";
+  ctx.beginPath();
+  ctx.arc(canvas.width / 2, canvas.height / 2 - 14, 52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 40px Arial, sans-serif";
+  ctx.fillText(initials(name), canvas.width / 2, canvas.height / 2 - 14);
+  ctx.font = "22px Arial, sans-serif";
+  ctx.fillText(name.slice(0, 30), canvas.width / 2, canvas.height - 34);
+  return canvas.captureStream(1);
+}
+
+/**
+ * Phones (and browsers without the floating window): one video of the meeting that floats over
+ * other apps when I leave the meeting. It shows whoever is speaking. iPhones float it by
+ * themselves when the app is left (autopictureinpicture); elsewhere the browser asks the page
+ * (media session), or I tap "Floating window" in the "More" menu.
+ */
+export function useVideoFloat(enabled: boolean, tracks: TrackReferenceOrPlaceholder[], me: string) {
+  const videoRef = useRef<PipVideo | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [floating, setFloating] = useState(false);
+  const speaking = useSpeakingParticipants();
+
+  useEffect(() => {
+    if (!enabled) return;
+    const v = document.createElement("video") as PipVideo;
+    v.muted = true;
+    v.autoplay = true;
+    v.playsInline = true;
+    v.setAttribute("playsinline", "");
+    v.setAttribute("autopictureinpicture", "");
+    v.autoPictureInPicture = true;
+    v.dataset.testid = "float-video";
+    // Must be on the page (and "visible") for the phone to float it, but nobody needs to see it here
+    Object.assign(v.style, {
+      position: "fixed",
+      bottom: "0",
+      left: "0",
+      width: "64px",
+      height: "36px",
+      opacity: "0.01",
+      pointerEvents: "none",
+      zIndex: "-1",
+    });
+    const on = () => setFloating(true);
+    const off = () => setFloating(false);
+    v.addEventListener("enterpictureinpicture", on);
+    v.addEventListener("leavepictureinpicture", off);
+    v.addEventListener("webkitpresentationmodechanged", () => setFloating(v.webkitPresentationMode === "picture-in-picture"));
+    document.body.appendChild(v);
+    videoRef.current = v;
+    const c = document.createElement("canvas");
+    c.width = 480;
+    c.height = 270;
+    canvasRef.current = c;
+    return () => {
+      if (document.pictureInPictureElement === v) void document.exitPictureInPicture().catch(() => undefined);
+      v.srcObject = null;
+      v.remove();
+      videoRef.current = null;
+      canvasRef.current = null;
+    };
+  }, [enabled]);
+
+  const speakingIds = useMemo(() => speaking.map((p) => p.identity), [speaking]);
+  const pick = enabled ? pickFloat(tracks, speakingIds, me) : undefined;
+  const mediaTrack =
+    pick && isTrackReference(pick) && !pick.publication.isMuted ? pick.publication.track?.mediaStreamTrack : undefined;
+  const name = pick ? pick.participant.name || pick.participant.identity : "";
+
+  useEffect(() => {
+    const v = videoRef.current;
+    const c = canvasRef.current;
+    if (!v || !c) return;
+    v.srcObject = mediaTrack ? new MediaStream([mediaTrack]) : avatarStream(c, name || "…");
+    void v.play().catch(() => undefined);
+  }, [mediaTrack, name, enabled]);
+
+  const toggle = useCallback(async (): Promise<boolean> => {
+    const v = videoRef.current;
+    if (!v) return false;
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+        return true;
+      }
+      if (v.readyState < 2) await new Promise((r) => v.addEventListener("loadeddata", r, { once: true }));
+      if (v.requestPictureInPicture && document.pictureInPictureEnabled) await v.requestPictureInPicture();
+      else v.webkitSetPresentationMode?.(v.webkitPresentationMode === "picture-in-picture" ? "inline" : "picture-in-picture");
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  return { floating, toggle };
 }
 
 function initials(name: string) {

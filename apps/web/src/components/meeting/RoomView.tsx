@@ -24,7 +24,7 @@ import { BreakoutPanel, useBreakoutMoves } from "./Breakouts";
 import { QAPanel, useQA } from "./QA";
 import { TimerBadge, TimerDialog } from "./Timer";
 import { useNoiseFilter } from "./NoiseFilter";
-import { FloatingView, openVideoPip, useFloatingWindow, videoPipSupported } from "./FloatingWindow";
+import { FloatingView, useFloatingWindow, useVideoFloat, videoPipSupported } from "./FloatingWindow";
 import { canShareScreen } from "@/lib/livekit-url";
 import { BrandLogo } from "./branding-context";
 import { ChatPanel } from "./ChatPanel";
@@ -218,10 +218,27 @@ export function RoomView({
   }
 
   // --- Floating window (stays over other apps, e.g. while sharing my screen) ---
-  const floating = useFloatingWindow(info.title);
+  // Phones: the browser may ask to float when I leave the app; the meeting's video floats then
+  const videoFloatRef = useRef<(() => void) | null>(null);
+  const floating = useFloatingWindow(info.title, () => videoFloatRef.current?.());
   const floatAutoOpened = useRef(false);
   const [videoPip, setVideoPip] = useState(false);
   useEffect(() => setVideoPip(videoPipSupported()), []);
+  // "Always floating" (computers): the floating window opens at the first click in the meeting and
+  // stays over every other app until the meeting ends. On by default in the installed app, which has
+  // no tabs (Chrome floats a tab's meeting by itself when switching to another tab).
+  const [floatAlways, setFloatAlways] = useState(false);
+  useEffect(() => {
+    const saved = localStorage.getItem("hibur.floatAlways");
+    setFloatAlways(saved ? saved === "1" : window.matchMedia("(display-mode: standalone)").matches);
+  }, []);
+  const openFloating = floating.open;
+  useEffect(() => {
+    if (!floatAlways || !floating.supported || floating.win) return;
+    const onClick = () => void openFloating().catch(() => undefined);
+    document.addEventListener("click", onClick, { capture: true, once: true });
+    return () => document.removeEventListener("click", onClick, { capture: true });
+  }, [floatAlways, floating.supported, floating.win, openFloating]);
 
   const shareScreen = useCallback(
     async (enable: boolean) => {
@@ -245,15 +262,20 @@ export function RoomView({
   const wasSharing = useRef(false);
   const closeFloating = floating.close;
   useEffect(() => {
-    if (wasSharing.current && !sharing && floatAutoOpened.current) {
+    if (wasSharing.current && !sharing && floatAutoOpened.current && !floatAlways) {
       floatAutoOpened.current = false;
       closeFloating();
     }
     wasSharing.current = sharing;
-  }, [sharing, closeFloating]);
+  }, [sharing, closeFloating, floatAlways]);
 
   const cameraTracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }], { onlySubscribed: false });
   const screenTracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], { onlySubscribed: false });
+  const videoFloat = useVideoFloat(videoPip && !floating.supported, cameraTracks, localParticipant.identity);
+  const toggleVideoFloat = videoFloat.toggle;
+  useEffect(() => {
+    videoFloatRef.current = () => void toggleVideoFloat();
+  }, [toggleVideoFloat]);
 
   // Countdown for plan time limit
   useEffect(() => {
@@ -574,7 +596,7 @@ export function RoomView({
           ...(floating.supported || videoPip
             ? [
                 {
-                  label: floating.win ? tf("floatClose") : tf("floatOpen"),
+                  label: floating.win || videoFloat.floating ? tf("floatClose") : tf("floatOpen"),
                   icon: <MoreIcons.PictureInPicture2 size={18} />,
                   onClick: () => {
                     if (floating.supported) {
@@ -582,11 +604,27 @@ export function RoomView({
                       if (floating.win) floating.close();
                       else void floating.open().catch(() => setToast(tf("floatFailed")));
                     } else {
-                      void openVideoPip().then((ok) => !ok && setToast(tf("floatFailed")));
+                      void videoFloat.toggle().then((ok) => !ok && setToast(tf("floatFailed")));
                     }
                   },
-                  active: !!floating.win,
+                  active: !!floating.win || videoFloat.floating,
                   testId: "more-float",
+                },
+              ]
+            : []),
+          ...(floating.supported
+            ? [
+                {
+                  label: tf("floatAlways"),
+                  icon: <MoreIcons.Pin size={18} />,
+                  onClick: () => {
+                    const next = !floatAlways;
+                    setFloatAlways(next);
+                    localStorage.setItem("hibur.floatAlways", next ? "1" : "0");
+                    if (next && !floating.win) void floating.open().catch(() => setToast(tf("floatFailed")));
+                  },
+                  active: floatAlways,
+                  testId: "more-float-always",
                 },
               ]
             : []),

@@ -27,6 +27,7 @@ import {
   Timer,
   PictureInPicture2,
   Languages,
+  Pin,
   Users,
   Video,
   VideoOff,
@@ -313,4 +314,4 @@ export function ControlBar(props: {
   );
 }
 
-export const MoreIcons = { Captions, ImageIcon, Split, AudioLines, MessageCircleQuestion, Timer, PictureInPicture2, Languages };
+export const MoreIcons = { Captions, ImageIcon, Split, AudioLines, MessageCircleQuestion, Timer, PictureInPicture2, Languages, Pin };
